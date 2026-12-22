@@ -106,6 +106,9 @@ html.standalone,html.standalone body{height:100lvh}html.standalone .view{bottom:
 .b1{left:-30vmax;top:-30vmax;background:radial-gradient(closest-side,rgba(64,160,160,.28),transparent);animation:drift1 26s ease-in-out infinite alternate}
 .b2{right:-35vmax;bottom:-35vmax;background:radial-gradient(closest-side,rgba(255,170,130,.14),transparent);animation:drift2 32s ease-in-out infinite alternate}
 .b3{left:10vmax;bottom:-50vmax;background:radial-gradient(closest-side,rgba(90,120,220,.16),transparent);animation:drift1 38s ease-in-out infinite alternate-reverse}
+/* the drifting glow only moves on the home screen; inside a game it holds still, so iOS keeps the header text sharp */
+html:not([data-view=hub]) .blob{animation-play-state:paused}
+.top{position:relative;z-index:1;isolation:isolate}
 @keyframes drift1{to{transform:translate(18vmax,22vmax) scale(1.15)}}
 @keyframes drift2{to{transform:translate(-20vmax,-14vmax) scale(.9)}}
 .seg.q{background:linear-gradient(90deg,#0f1418,#252c33 40%,#151a1f)}
@@ -1409,7 +1412,7 @@ $('#sHome').onclick=()=>{$('#sheet').hidden=true;location.hash=''};
 
 /* ---------- routing ---------- */
 let view='hub';
-function route(){const h=location.hash.slice(1);view=h==='pour'||h==='inlay'||h==='perch'?h:'hub';$('#hub').hidden=view!=='hub';$('#pour').hidden=view!=='pour';$('#inlay').hidden=view!=='inlay';$('#perch').hidden=view!=='perch';$('#sheet').hidden=true;
+function route(){const h=location.hash.slice(1);view=h==='pour'||h==='inlay'||h==='perch'?h:'hub';document.documentElement.dataset.view=view;$('#hub').hidden=view!=='hub';$('#pour').hidden=view!=='pour';$('#inlay').hidden=view!=='inlay';$('#perch').hidden=view!=='perch';$('#sheet').hidden=true;
  if(view==='hub')hub();if(view==='pour')pourOpen();if(view==='inlay')inlayOpen();if(view==='perch')perchOpen()}
 addEventListener('hashchange',route);
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{location.hash=''});
