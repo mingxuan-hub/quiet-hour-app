@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-d</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-e</span></p>
  </div>
 </section>
 
@@ -1423,24 +1423,33 @@ $('#goPerch').onclick=()=>{location.hash='perch'};
 /* ---------- hub ---------- */
 // home screen illustrations: our own pictures for each game, not screenshots
 const ART_W=320,ART_H=200;
-function pourArt(){const tube=(x,y,w,h)=>`M${x} ${y}V${y+h-w/2}A${w/2} ${w/2} 0 0 0 ${x+w} ${y+h-w/2}V${y}Z`;
- const T=[{x:86,y:70,w:34,h:104,c:['#ffc23d','#33b5e5','#ff6b5e','#ff6b5e']},{x:148,y:70,w:34,h:104,c:['#26c49a','#26c49a','#26c49a','#26c49a']},{x:210,y:70,w:34,h:104,c:['#9b6bff','#33b5e5','#33b5e5']}];
- let s=`<svg viewBox="0 0 ${ART_W} ${ART_H}" aria-hidden="true"><defs><linearGradient id="paBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21515c"/><stop offset="1" stop-color="#132a36"/></linearGradient><radialGradient id="paGlow" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#5fd4c4" stop-opacity=".28"/><stop offset="1" stop-color="#5fd4c4" stop-opacity="0"/></radialGradient><linearGradient id="paGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".8" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient><linearGradient id="paSh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient></defs>`;
- s+=`<rect width="${ART_W}" height="${ART_H}" fill="url(#paBg)"/><rect width="${ART_W}" height="${ART_H}" fill="url(#paGlow)"/><ellipse cx="165" cy="182" rx="118" ry="9" fill="#000" opacity=".22"/>`;
- [[34,30,1.2],[60,52,.8],[284,40,1],[262,22,.7],[300,120,.9],[22,128,.8]].forEach(([x,y,r])=>s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".55"/>`);
- const draw=(o,k,rot)=>{const id='pa'+k,u=(o.h-o.w*.2)/4;let g=`<g${rot?` transform="rotate(${rot} ${o.x+o.w/2} ${o.y+o.h/2})"`:''}><clipPath id="${id}"><path d="${tube(o.x+2.5,o.y+2,o.w-5,o.h-4)}"/></clipPath><g clip-path="url(#${id})">`;
-  o.c.forEach((c,i)=>{g+=`<rect x="${o.x}" y="${o.y+o.h-(i+1)*u-1}" width="${o.w}" height="${u+1.2}" fill="${c}"/>`});
-  const top=o.y+o.h-o.c.length*u;g+=`<rect x="${o.x}" y="${top}" width="${o.w}" height="${o.h}" fill="url(#paSh)"/><ellipse cx="${o.x+o.w/2}" cy="${top}" rx="${o.w/2}" ry="3.2" fill="#fff" opacity=".28"/></g>`;
-  g+=`<path d="${tube(o.x,o.y,o.w,o.h)}" fill="url(#paGlass)" stroke="#e8fbff" stroke-opacity=".55" stroke-width="2"/><rect x="${o.x-3}" y="${o.y-3}" width="${o.w+6}" height="6" rx="3" fill="#e8fbff" opacity=".65"/><rect x="${o.x+6}" y="${o.y+12}" width="4" height="${o.h*.55}" rx="2" fill="#fff" opacity=".45"/></g>`;return g};
- const tilt=(o,rot,bands)=>{const rt=`rotate(${rot} ${o.x+o.w/2} ${o.y+o.h/2})`;let g=`<clipPath id="paT"><path d="${tube(o.x+2.5,o.y+2,o.w-5,o.h-4)}" transform="${rt}"/></clipPath><g clip-path="url(#paT)">`;
-  bands.forEach(([y,c],i)=>{g+=`<rect x="0" y="${y}" width="${ART_W}" height="${i?(bands[i-1][0]-y+1):ART_H}" fill="${c}"/>`});
-  g+=`<rect x="0" y="${bands[bands.length-1][0]}" width="${ART_W}" height="${ART_H}" fill="url(#paSh)" transform="${rt}"/><ellipse cx="118" cy="${bands[bands.length-1][0]}" rx="16" ry="1.6" fill="#fff" opacity=".3"/></g>`;
-  g+=`<g transform="${rt}"><path d="${tube(o.x,o.y,o.w,o.h)}" fill="url(#paGlass)" stroke="#e8fbff" stroke-opacity=".55" stroke-width="2"/><rect x="${o.x-3}" y="${o.y-3}" width="${o.w+6}" height="6" rx="3" fill="#e8fbff" opacity=".65"/><rect x="${o.x+6}" y="${o.y+12}" width="4" height="${o.h*.55}" rx="2" fill="#fff" opacity=".45"/></g>`;return g};
- // the left tube leans over the middle one and pours
- s+=`<path d="M157 70C161 78 163 88 165 100" stroke="#26c49a" stroke-width="5.5" stroke-linecap="round" fill="none"/><circle cx="165" cy="104" r="2.6" fill="#26c49a"/><circle cx="158" cy="110" r="1.6" fill="#26c49a" opacity=".8"/><circle cx="172" cy="109" r="1.4" fill="#26c49a" opacity=".7"/>`;
- s+=draw({x:150,y:76,w:34,h:104,c:['#26c49a','#26c49a','#26c49a']},1,0)+draw(T[2],2,0)+tilt({x:95,y:-12,w:34,h:104},122,[[54,'#26c49a'],[42,'#9b6bff'],[30,'#ffc23d']]);
- s+=draw({x:44,y:76,w:34,h:104,c:['#ff6b5e','#ffc23d','#ffc23d','#33b5e5']},3,0);
+function pourArt(){const W=ART_W,H=ART_H,TW=34,TH=100,BASE=182;
+ // tube path in its own frame: open mouth at the top (y=0), round closed end at the bottom
+ const tube=(x,y,w,h)=>`M${x} ${y}V${y+h-w/2}A${w/2} ${w/2} 0 0 0 ${x+w} ${y+h-w/2}V${y}Z`;
+ let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="paBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21515c"/><stop offset="1" stop-color="#132a36"/></linearGradient><radialGradient id="paGlow" cx=".55" cy=".6" r=".55"><stop offset="0" stop-color="#5fd4c4" stop-opacity=".26"/><stop offset="1" stop-color="#5fd4c4" stop-opacity="0"/></radialGradient><linearGradient id="paGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".3" stop-color="#fff" stop-opacity=".06"/><stop offset=".8" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".20"/></linearGradient><linearGradient id="paSh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient><linearGradient id="paSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+ s+=`<rect width="${W}" height="${H}" fill="url(#paBg)"/><rect width="${W}" height="${H}" fill="url(#paGlow)"/>`;
+ [[30,34,1.1],[54,60,.8],[292,30,1],[262,52,.8],[300,104,.9],[20,118,.8],[226,22,.7]].forEach(([x,y,r])=>s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".5"/>`);
+ const cxs=[94,164,234];
+ s+=`<ellipse cx="${cxs[1]}" cy="${BASE+3}" rx="${(cxs[2]-cxs[0])/2+TW/2+16}" ry="7" fill="#000" opacity=".24"/>`;
+ const glass=(x,y)=>`<path d="${tube(x,y,TW,TH)}" fill="url(#paGlass)" stroke="#e8fbff" stroke-opacity=".55" stroke-width="2"/><rect x="${x-3}" y="${y-3}" width="${TW+6}" height="6" rx="3" fill="#e8fbff" opacity=".6"/><rect x="${x+6}" y="${y+14}" width="5" height="${TH*.55}" rx="2.5" fill="url(#paSheen)"/>`;
+ const upright=(cx,cols,k)=>{const x=cx-TW/2,y=BASE-TH,u=(TH-TW*.2)/4.6,id='pa'+k;let g=`<clipPath id="${id}"><path d="${tube(x+2.5,y+2,TW-5,TH-4)}"/></clipPath><g clip-path="url(#${id})">`;
+  cols.forEach((c,i)=>{g+=`<rect x="${x}" y="${BASE-(i+1)*u-1}" width="${TW}" height="${u+1.2}" fill="${c}"/>`});
+  const top=BASE-cols.length*u;g+=`<rect x="${x}" y="${top}" width="${TW}" height="${TH}" fill="url(#paSh)"/><ellipse cx="${cx}" cy="${top}" rx="${TW/2-2}" ry="3" fill="#fff" opacity=".28"/></g>`;return g+glass(x,y)};
+ // the pouring tube: mouth just over the middle tube's mouth, body leaning up and left, liquid level with the ground
+ const rot=113,lipX=cxs[1]-5,lipY=BASE-TH-9,mx=lipX+TW/2*-Math.cos(rot*Math.PI/180),my=lipY-TW/2*Math.sin(rot*Math.PI/180),rt=`rotate(${rot} ${mx} ${my})`;
+ const local=`translate(${mx-TW/2} ${my})`;// tube frame: mouth centre at (mx,my)
+ let p=`<clipPath id="paP"><path d="${tube(2.5,2,TW-5,TH-4)}" transform="${rt} ${local}"/></clipPath><g clip-path="url(#paP)">`;
+ const lv=my-22,bands=[[lv,'#ffc23d'],[lv+10,'#9b6bff'],[lv+20,'#26c49a']];
+ bands.forEach(([y,c],i)=>{p+=`<rect x="0" y="${y}" width="${W}" height="${H}" fill="${c}"/>`});
+ p+=`<ellipse cx="${mx-34}" cy="${lv}" rx="18" ry="1.6" fill="#fff" opacity=".3"/></g>`;
+ p+=`<g transform="${rt} ${local}">${glass(0,0)}</g>`;
+ // stream from the mouth into the middle tube
+ const tx=cxs[1],surf=BASE-2*((TH-TW*.2)/4.6);
+ s+=`<path d="M${lipX+1} ${lipY+1}C${lipX+3} ${lipY+14} ${tx-1} ${lipY+22} ${tx-1} ${surf-2}" stroke="#26c49a" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+ s+=upright(cxs[0],['#ff6b5e','#ffc23d','#ffc23d','#33b5e5'],1)+upright(cxs[1],['#26c49a','#26c49a'],2)+upright(cxs[2],['#9b6bff','#33b5e5','#33b5e5'],3)+p;
+ s+=`<circle cx="${tx-5}" cy="${surf-4}" r="1.6" fill="#26c49a" opacity=".85"/><circle cx="${tx+8}" cy="${surf-5}" r="1.3" fill="#26c49a" opacity=".7"/>`;
  return s+'</svg>'}
+
 function inlayArt(){const cs=17,R=['.XX...XX.','XXXX.XXXX','XXXXXXXXX','XXXXXXXXX','.XXXXXXX.','..XXXXX..','...XXX...','....X....'],gx=(ART_W-9*cs)/2,gy=(ART_H-8*cs)/2,C={X:'#ff6b8b'},emptyAt=new Set(['6,2','2,4']);
  const sh=(h,k)=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),b=k>0?255:0,t=Math.abs(k);return`rgb(${c.map(v=>Math.round(v+(b-v)*t)).join(',')})`};
  const gem=(x,y,s,c)=>{const m=s*.22;return`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s*.16}" fill="${sh(c,-.32)}"/><path d="M${x+1} ${y+1}H${x+s-1}L${x+s-m} ${y+m}H${x+m}Z" fill="${sh(c,.45)}"/><path d="M${x+1} ${y+1}L${x+m} ${y+m}V${y+s-m}L${x+1} ${y+s-1}Z" fill="${sh(c,.12)}"/><path d="M${x+s-1} ${y+1}V${y+s-1}L${x+s-m} ${y+s-m}V${y+m}Z" fill="${sh(c,-.14)}"/><path d="M${x+1} ${y+s-1}H${x+s-1}L${x+s-m} ${y+s-m}H${x+m}Z" fill="${sh(c,-.24)}"/><rect x="${x+m}" y="${y+m}" width="${s-2*m}" height="${s-2*m}" fill="${c}"/><rect x="${x+m+1.5}" y="${y+m+1.5}" width="${(s-2*m)*.35}" height="${(s-2*m)*.18}" rx="1" fill="#fff" opacity=".55"/>`};
