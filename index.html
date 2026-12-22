@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-g</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-h</span></p>
  </div>
 </section>
 
@@ -1009,6 +1009,10 @@ function QHInlay2D(canvas){
  function drawGrout(g,x,y,w,h){if(!groutImg)return;g.save();g.imageSmoothingEnabled=false;g.drawImage(groutImg,0,0,GW,GH,x,y,w,h);g.restore()}
  const hov=new Map(),hint=new Set(),flights=[],sprites=new Map(),ver=new Map();
  let zAnim=null,gest=false,snap=null,snapS=1,raf=0,winT=-1,shakeW=null,shakeT=0;
+ // flash sweep: each cell gets a start time; a quick bright pulse runs from the top left to the bottom right
+ let flashAt=new Float64Array(0),flashEnd=0;const FL=220;
+ // how strongly a colour brightens: light colours less (so they don't wash to white), dark colours more
+ const flAC=new Map();function flA(ci){if(flAC.has(ci))return flAC.get(ci);const h=String(pal[ci]||'#888').replace('#','');const v=[0,2,4].map(k=>parseInt(h.slice(k,k+2),16)/255);const L=.2126*v[0]+.7152*v[1]+.0722*v[2];const a=Math.max(.32,Math.min(1.25,1.15-L*.95));flAC.set(ci,a);return a}
  const now=()=>performance.now();
  const hx=h=>{if(h.length===4)h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
  const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
@@ -1097,9 +1101,13 @@ function QHInlay2D(canvas){
    if(c.g==null){blit('empty',c.t,x,y,cb);continue}// a hole stays a hole until its gem lands
    const ok=c.g===c.t,h=hov.get('c'+i);
    if(h!=null||hint.has(i)){lifted.push({kind:ok?'set':'gem',ci:c.g,x,y,h:h||0,hint:hint.has(i),i:h!=null?i:null,size:cb});continue}
-   let s=cb,dx=0;if(c.landT&&t-c.landT<220){const q=(t-c.landT)/220;s=cb*(1-.1*Math.sin(q*Math.PI))}if(winT>=0){const d=Math.hypot(i%GW-GW/2,Math.floor(i/GW)-GH/2),k=Math.max(0,Math.min(1,(t-winT-d*32)/420));s=cb*(1+Math.sin(k*Math.PI)*.18)}
+   let s=cb,dx=0;if(c.landT&&t-c.landT<220){const q=(t-c.landT)/220;s=cb*(1-.1*Math.sin(q*Math.PI))}let fl=0;const fa=flashAt[i];if(fa>=0&&t>=fa&&t<fa+FL){fl=Math.pow(Math.sin((t-fa)/FL*Math.PI),2);s=cb*(1+fl*.12)}
    if(shakeW&&shakeW.cell===i)dx=sh;
-   blit(ok?'set':'gem',c.g,x+dx-(s-cb)/2,y-(s-cb)/2,s)}
+   blit(ok?'set':'gem',c.g,x+dx-(s-cb)/2,y-(s-cb)/2,s);
+   if(fl>0){// brighten the gem in its own colour (additive), with a small bright core at the peak
+    const ox2=x-(s-cb)/2,oy2=y-(s-cb)/2;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=fl*flA(c.g);blit(ok?'set':'gem',c.g,ox2,oy2,s);
+    const pk=Math.pow(fl,6);if(pk>.02){ctx.globalCompositeOperation='source-over';ctx.globalAlpha=pk*.75;const g2=ctx.createRadialGradient(ox2+s/2,oy2+s/2,0,ox2+s/2,oy2+s/2,s*.42);g2.addColorStop(0,'rgba(255,255,255,1)');g2.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g2;ctx.fillRect(ox2,oy2,s,s)}
+    ctx.restore()}}
   }ctx.restore();
   // lifted gems are drawn after the board clip, so a gem in the top row can rise above the board edge
   {const bw=GW*cs,bh=GH*cs;drawLifted(lifted.filter(L=>L.x>ox-L.size*.6&&L.x<ox+bw-L.size*.4&&L.y>oy-L.size*.6&&L.y<oy+bh-L.size*.4))}lifted.length=0;
@@ -1123,7 +1131,7 @@ function QHInlay2D(canvas){
    blit('gem',f.ci,x,y,s)}}
  function blit(kind,ci,x,y,size){const img=sprite(kind,ci,Math.round(size*4)/4);const p=img._pad;ctx.drawImage(img,x-p,y-p,img.width/dpr,img.height/dpr)}
 
- function busy(){const t=now();return !!zAnim||hov.size>0||hint.size>0||flights.length>0||(winT>=0&&t-winT<2400)||(shakeW&&t-shakeT<380)}
+ function busy(){const t=now();return !!zAnim||hov.size>0||hint.size>0||flights.length>0||(winT>=0&&t-winT<600)||t<flashEnd||(shakeW&&t-shakeT<380)}
  function loop(){raf=0;const t=now();
   if(zAnim){const q=Math.min(1,(t-zAnim.t0)/zAnim.dur),k=1-Math.pow(1-q,3);Z=zAnim.z0+(1-zAnim.z0)*k;panX=zAnim.px*(1-k);panY=zAnim.py*(1-k);if(q>=1){Z=1;panX=panY=0;const r=zAnim.res;zAnim=null;r()}}
   for(const [key,v] of hov){/* settle toward 1 */const nv=v+(1-v)*.3;hov.set(key,nv>.995?1:nv)}
@@ -1138,7 +1146,7 @@ function QHInlay2D(canvas){
 
  const V={
   build(st){Z=1;panX=0;panY=0;pal=st.pal;N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
-   cells=st.cells.map(c=>({t:c.t,g:c.g}));grout=pal.map(h=>rgb(hx(h)));makeGrout();tray=st.tray.map(v=>v==null?null:{g:v});flights.length=0;ver.clear();hov.clear();hint.clear();winT=-1;sprites.clear();layout();draw()},
+   cells=st.cells.map(c=>({t:c.t,g:c.g}));grout=pal.map(h=>rgb(hx(h)));makeGrout();tray=st.tray.map(v=>v==null?null:{g:v});flights.length=0;ver.clear();hov.clear();hint.clear();winT=-1;flashAt=new Float64Array(N).fill(-1);flAC.clear();flashEnd=0;sprites.clear();layout();draw()},
   resize(w,h){W=Math.max(1,w);H=Math.max(1,h);dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);layout();if(cells.length)draw()},
   pick(x,y){if(x>=ox&&x<ox+GW*cs&&y>=oy&&y<oy+GH*cs){const cx=Math.floor((x-ox+panX)/(cs*Z)),cy=Math.floor((y-oy+panY)/(cs*Z));if(cx>=0&&cx<GW&&cy>=0&&cy<GH)return{cell:cy*GW+cx};return null}
    const ss=slotSize();for(let k=0;k<TRAYN;k++){const[sx,sy]=slotXY(k);if(x>=sx-sp*.12&&x<=sx+ss+sp*.12&&y>=sy-sp*.12&&y<=sy+ss+sp*.12)return{slot:k}}return null},
@@ -1162,7 +1170,11 @@ function QHInlay2D(canvas){
   hint(list){hint.clear();list.forEach(i=>hint.add(i));kick()},
   clearHint(){hint.clear();draw()},
   shake(where){shakeW=where;shakeT=now();kick()},
-  win(){winT=now();kick();return new Promise(r=>setTimeout(r,2000))},
+  // sweep a quick flash across some cells (or all) from the top left to the bottom right; resolves when it has passed
+  flash(list,total){const t0=now()+20,L=list||cells.map((_,i)=>i);if(!L.length)return Promise.resolve();
+   const dg=i=>(i%GW)+Math.floor(i/GW),lo=Math.min(...L.map(dg)),hi=Math.max(...L.map(dg)),span=Math.max(1,hi-lo),step=Math.min(30,(total||span*20)/span);
+   L.forEach(i=>{flashAt[i]=t0+(dg(i)-lo)*step});const end=t0+span*step+FL;flashEnd=Math.max(flashEnd,end);kick();return new Promise(r=>setTimeout(r,end-now()+40))},
+  win(){winT=now();return V.flash(null,1100)},
   // pinch zoom around a point, and drag to move, both on the board only
   // the closest board spot that passes a test, measured on screen from the finger to the spot's edge
   nearestCell(x,y,ok,r){const cb=cs*Z,u=(x-ox+panX)/cb,v=(y-oy+panY)/cb,k=Math.ceil(r/cb)+1;let best=-1,bd=r;
@@ -1559,7 +1571,7 @@ function inlayLoad(){const L=S.inlay.level,c=S.inlay.cur;I.level=L;I.pic=picture
  let g,tr;const sameCounts=c&&Array.isArray(c.g)&&(()=>{const a={};t.forEach(v=>a[v]=(a[v]||0)+1);c.g.forEach(v=>{if(v!=null)a[v]=(a[v]||0)-1});(c.tray||[]).forEach(v=>{if(v!=null)a[v]=(a[v]||0)-1});return Object.values(a).every(x=>x===0)})();
  if(c&&c.v===6&&c.level===L&&Array.isArray(c.g)&&c.g.length===t.length&&sameCounts){g=c.g;tr=c.tray;I.init=c.init||c.g}else{g=iMake(L);tr=[];I.init=g.slice()}
  I.cells=t.map((v,i)=>({t:v,g:g[i]}));I.tray=Array.from({length:TRAYN},(_,k)=>tr&&tr[k]!=null?tr[k]:null);I.won=false;I.sel=null;iSave();iBuild()}
-function iBuild(){I.built=false;I.pending=null;if(!IV)return;iSize();IV.build(ivs);I.built=true;iBar()}
+function iBuild(){I.built=false;I.pending=null;I.doneCols=iDoneCols();if(!IV)return;iSize();IV.build(ivs);I.built=true;iBar()}
 function iSize(){const r=$('#iStage').getBoundingClientRect();if(IV&&r.width)IV.resize(r.width,r.height)}
 function inlayOpen(){if(I.level!==S.inlay.level||!I.cells.length)inlayLoad();else if(!I.built)iBuild();else{iSize();iBar()}
  if(!S.zoomTip){S.zoomTip=1;save();setTimeout(()=>toast('Pinch the picture to zoom in, and drag to move around.'),600)}}
@@ -1612,13 +1624,17 @@ function iSlot(k){if(I.won)return;IV&&IV.clearHint();const v=I.tray[k];
  if(v==null){if(I.sel)iSetSel(null);return}
  if(I.sel&&I.sel.slots&&I.sel.slots.includes(k)){iSetSel(null);return}
  iSetSel({slots:I.tray.map((x,j)=>x===v?j:-1).filter(j=>j>=0),col:v});sfx.lift();haptic()}
-function iAfter(){iSave();iBar();if(I.cells.every(c=>c.g===c.t))iWin()}
+// a colour is done when every spot of that colour holds its gem; it then flashes once, top left to bottom right
+function iDoneCols(){const out=new Set(),bad=new Set();I.cells.forEach(c=>{if(c.g!==c.t)bad.add(c.t)});I.cells.forEach(c=>{if(!bad.has(c.t))out.add(c.t)});return out}
+function iAfter(){iSave();iBar();if(I.cells.every(c=>c.g===c.t)){iWin();return}
+ const now=iDoneCols(),fresh=[...now].filter(c=>!I.doneCols||!I.doneCols.has(c));I.doneCols=now;
+ if(fresh.length&&IV&&IV.flash){const list=[];I.cells.forEach((c,i)=>{if(fresh.includes(c.t))list.push(i)});Promise.resolve(I.pending).then(()=>{if(!I.won)IV.flash(list)})}}
 function iWin(){I.won=true;S.inlay.level=I.level+1;S.inlay.cur=null;solved();save();iBar();iSetSel(null);
  // zoom back out to the whole picture first, let it shine, then ask what next
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  // wait until every gem has really landed before the finish plays
  const back=Promise.race([Promise.resolve(I.pending),wait(8000)]).then(()=>wait(250)).then(()=>IV&&IV.unzoom?IV.unzoom(650):null);I.pending=null;
- back.then(()=>wait(350)).then(()=>{sfx.win();IV&&IV.win();return wait(2600)}).then(()=>sheet(I.pic.name,'Picture complete. Level '+I.level+' solved.',()=>{inlayLoad()}))}
+ back.then(()=>wait(300)).then(()=>{sfx.win();return Promise.resolve(IV&&IV.win()).then(()=>wait(500))}).then(()=>sheet(I.pic.name,'Picture complete. Level '+I.level+' solved.',()=>{inlayLoad()}))}
 function iGroups(){const seen=new Set(),gs=[];I.cells.forEach((c,i)=>{if(seen.has(i)||c.g==null||c.g===c.t)return;const g=groupAt(i);g.forEach(k=>seen.add(k));gs.push(g)});return gs}
 $('#iHint').onclick=()=>{if(I.won||!IV)return;IV.clearHint();iSetSel(null);const gs=iGroups();if(!gs.length)return;
  const open={},tray=new Set(I.tray.filter(v=>v!=null)),free=I.tray.filter(v=>v==null).length;I.cells.forEach(c=>{if(c.g==null)open[c.t]=(open[c.t]||0)+1});
@@ -1629,7 +1645,7 @@ $('#iShuffle').onclick=()=>{if(I.won||!IV)return;IV.clearHint();const idx=I.cell
  const gems=idx.map(i=>I.cells[i].g);for(let i=gems.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[gems[i],gems[j]]=[gems[j],gems[i]]}
  idx.forEach((ci,k)=>I.cells[ci].g=gems[k]);
  iSetSel(null);
- I.pending=null;IV.build(ivs);sfx.lift();haptic();iAfter()};
+ I.pending=null;I.doneCols=iDoneCols();IV.build(ivs);sfx.lift();haptic();iAfter()};
 $('#iRestart').onclick=()=>{if(I.won||!IV)return;I.sel=null;const t=I.pic.g.flat();I.cells=t.map((v,i)=>({t:v,g:I.init[i]}));I.tray=Array(TRAYN).fill(null);iSave();iBuild();sfx.tap()};
 // Inlay touch: a tap picks, two fingers pinch the board bigger or smaller, one finger drags a zoomed board
 const iPts=new Map();let iG=null;
