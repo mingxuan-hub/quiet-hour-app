@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-f</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-g</span></p>
  </div>
 </section>
 
@@ -1431,7 +1431,7 @@ function pourArt(){const W=ART_W,H=ART_H,TW=34,TH=100,BASE=182;
  [[30,34,1.1],[54,60,.8],[292,30,1],[262,52,.8],[300,104,.9],[20,118,.8],[226,22,.7]].forEach(([x,y,r])=>s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".5"/>`);
  const cxs=[87,164,241];
  // the scene is drawn a little smaller and lower, so the raised tube has room above it
- const K=.88;s+=`<g transform="translate(${164-164*K} ${20-8*K}) scale(${K})">`;
+ const K=.83;s+=`<g transform="translate(${160-164*K} ${24-8*K}) scale(${K})">`;
  s+=`<ellipse cx="${cxs[1]}" cy="${BASE+3}" rx="${(cxs[2]-cxs[0])/2+TW/2+16}" ry="7" fill="#000" opacity=".24"/>`;
  const glass=(x,y)=>`<path d="${tube(x,y,TW,TH)}" fill="url(#paGlass)" stroke="#e8fbff" stroke-opacity=".55" stroke-width="2"/><rect x="${x-3}" y="${y-3}" width="${TW+6}" height="6" rx="3" fill="#e8fbff" opacity=".6"/><rect x="${x+6}" y="${y+14}" width="5" height="${TH*.55}" rx="2.5" fill="url(#paSheen)"/>`;
  const upright=(cx,cols,k)=>{const x=cx-TW/2,y=BASE-TH,u=(TH-TW*.2)/4.6,id='pa'+k;let g=`<clipPath id="${id}"><path d="${tube(x+2.5,y+2,TW-5,TH-4)}"/></clipPath><g clip-path="url(#${id})">`;
