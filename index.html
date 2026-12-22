@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script>if(navigator.standalone)document.documentElement.classList.add('standalone')</script>
 <title>Quiet Hour</title>
 <meta name="claude:search" content="A calm, ad-free collection of small daily puzzle games with endless levels, drawn in 3D. A hub of game tiles opens Pour, a liquid sorting puzzle with glass tubes, hidden layers and frozen tubes, and Inlay, a gem picture puzzle where you lift groups of glossy gems into matching spots, using a tray, until a pixel picture shows. Deep teal look, undo, hints and saved progress. Similar to water sort and colour sort puzzles.">
@@ -29,8 +29,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 [hidden]{display:none!important}
 .view{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 /* Home Screen app: iOS sizes fixed layers to the screen minus the status bar, which left a band at the bottom; fill the whole screen and keep clear of the status bar and home bar */
-@media (display-mode: standalone){html,body{height:100lvh}.view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}}
-html.standalone,html.standalone body{height:100lvh}html.standalone .view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
+@media (display-mode: standalone){html,body{height:100lvh}.view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 26px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}}
+html.standalone,html.standalone body{height:100lvh}html.standalone .view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 26px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
 
 /* hub */
 #hub{overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -102,12 +102,12 @@ html.standalone,html.standalone body{height:100lvh}html.standalone .view{bottom:
 .spark{position:absolute;display:block;width:7px;height:7px;border-radius:50%;z-index:7;pointer-events:none}
 .win .tube{animation:bob .7s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(var(--k)*55ms)}
 @keyframes bob{45%{transform:translateY(-16px) rotate(-3deg)}}
-.blob{position:fixed;width:80vmax;height:80vmax;border-radius:50%;pointer-events:none;z-index:-1;will-change:transform}
+.blob{position:fixed;width:80vmax;height:80vmax;border-radius:50%;pointer-events:none;z-index:-1}
 .b1{left:-30vmax;top:-30vmax;background:radial-gradient(closest-side,rgba(64,160,160,.28),transparent);animation:drift1 26s ease-in-out infinite alternate}
 .b2{right:-35vmax;bottom:-35vmax;background:radial-gradient(closest-side,rgba(255,170,130,.14),transparent);animation:drift2 32s ease-in-out infinite alternate}
 .b3{left:10vmax;bottom:-50vmax;background:radial-gradient(closest-side,rgba(90,120,220,.16),transparent);animation:drift1 38s ease-in-out infinite alternate-reverse}
 /* the drifting glow only moves on the home screen; inside a game it holds still, so iOS keeps the header text sharp */
-html:not([data-view=hub]) .blob{animation-play-state:paused}
+html:not([data-view=hub]) .blob{display:none}
 .top{position:relative;z-index:1;isolation:isolate}
 @keyframes drift1{to{transform:translate(18vmax,22vmax) scale(1.15)}}
 @keyframes drift2{to{transform:translate(-20vmax,-14vmax) scale(.9)}}
@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{animation-play-state:paused}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.</p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-d</span></p>
  </div>
 </section>
 
@@ -1715,6 +1715,11 @@ $('#rHint').onclick=()=>{if(PR.won||!PRV)return;PRV.clearHint();const lv=PR.lv,N
  for(let i=0;i<N*N;i++){if(!open(i))continue;for(const G of groups){if(G.f(i))continue;const c=[];for(let j=0;j<N*N;j++)if(G.f(j)&&open(j))c.push(j);if(c.length&&c.every(j=>hits(i,j)))return show([i],`A bird on the glowing spot would leave the outlined ${G.what} with no room, so that spot can be crossed out.`,c)}}
  for(let y=0;y<N;y++){const k=y*N+sol[y];if(m[k]!==2)return show([k],'A bird belongs here.')}};
 /* ---------- boot ---------- */
+// the page itself never zooms: a quick second tap (Perch's bird) or a pinch belongs to the game, not to Safari
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.querySelectorAll('canvas.gl').forEach(c=>{c.addEventListener('touchend',e=>e.preventDefault(),{passive:false});c.addEventListener('touchmove',e=>e.preventDefault(),{passive:false})});
+{let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<350&&!e.target.closest('input,textarea'))e.preventDefault();lastT=n},{passive:false})}
 const ro=new ResizeObserver(()=>{if(view==='pour')pSize();if(view==='inlay')iSize();if(view==='perch')prSize()});ro.observe($('#pStage'));ro.observe($('#iStage'));ro.observe($('#rStage'));
 let gl3d=false;
 function init3d(){if(gl3d||!window.__QH3D)return;gl3d=true;
