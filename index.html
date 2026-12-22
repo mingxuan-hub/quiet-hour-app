@@ -1452,9 +1452,9 @@ function setDiff(el,d){el.className='dchip d'+d;el.textContent=DNAMES[d]}
 const rate=(v,c)=>v<c[0]?0:v<c[1]?1:v<c[2]?2:3;
 function pourDiff(lv){return rate(lv.par+lv.hid.flat().filter(Boolean).length*.5+lv.locks.filter(Boolean).length*8,[94,120,137])}
 function groups8(g,W,H){const seen=new Uint8Array(g.length);let n=0;for(let i=0;i<g.length;i++){if(seen[i])continue;n++;const st=[i];seen[i]=1;while(st.length){const c=st.pop(),x=c%W,y=(c/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;if(!seen[j]&&g[j]===g[c]){seen[j]=1;st.push(j)}}}}return n}
-function inlayDiff(pic,start){return rate(groups8(start,IGW,IGH)+3*new Set(pic.g.flat()).size,[80,97,117])}
+function inlayDiff(pic,start){return rate(groups8(start,IGW,IGH)+3*new Set(pic.g.flat()).size,[55,71,79])}
 function perchDiff(N){return N<=6?0:N===7?1:N===8?2:3}
-function diffFor(game,L){S.diffs=S.diffs||{};const k=game+L;if(S.diffs[k]!=null)return S.diffs[k];
+function diffFor(game,L){S.diffs=S.diffs||{};const k=game+'v2:'+L;if(S.diffs[k]!=null)return S.diffs[k];
  let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i')d=inlayDiff(picture(L),iMake(L));else d=perchDiff(perchSize(L));
  S.diffs[k]=d;const ks=Object.keys(S.diffs);if(ks.length>60)delete S.diffs[ks[0]];return d}
 function hubDiffs(){const todo=[['p',S.pour.level,'Pour'],['i',S.inlay.level,'Inlay'],['r',S.perch.level,'Perch']];let i=0;
