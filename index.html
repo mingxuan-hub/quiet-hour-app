@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>if(navigator.standalone)document.documentElement.classList.add('standalone')</script>
 <title>Quiet Hour</title>
 <meta name="claude:search" content="A calm, ad-free collection of small daily puzzle games with endless levels, drawn in 3D. A hub of game tiles opens Pour, a liquid sorting puzzle with glass tubes, hidden layers and frozen tubes, and Inlay, a gem picture puzzle where you lift groups of glossy gems into matching spots, using a tray, until a pixel picture shows. Deep teal look, undo, hints and saved progress. Similar to water sort and colour sort puzzles.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,6 +28,9 @@ button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 [hidden]{display:none!important}
 .view{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+/* Home Screen app: iOS sizes fixed layers to the screen minus the status bar, which left a band at the bottom; fill the whole screen and keep clear of the status bar and home bar */
+@media (display-mode: standalone){html,body{height:100lvh}.view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}}
+html.standalone,html.standalone body{height:100lvh}html.standalone .view{bottom:auto;height:100lvh;padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
 
 /* hub */
 #hub{overflow-y:auto;-webkit-overflow-scrolling:touch}
