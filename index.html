@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-b</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-c</span></p>
  </div>
 </section>
 
@@ -1774,6 +1774,6 @@ import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 window.__QH3D=QH3D(THREE,RoomEnvironment);dispatchEvent(new Event('qh3d'));
 </script>
-<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<script>if('serviceWorker' in navigator){let had=!!navigator.serviceWorker.controller,done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}had=true});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{}))}</script>
 </body>
 </html>
