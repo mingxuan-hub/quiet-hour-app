@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.22-h</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-a</span></p>
  </div>
 </section>
 
@@ -1617,7 +1617,8 @@ function iTap(i){if(I.won)return;IV&&IV.clearHint();const c=I.cells[i];
  // empty spot
  if(!I.sel){sfx.no();return}
  if(c.t!==I.sel.col){iSetSel(null);return}
- const region=regionFrom(i,c.t).map(k=>({cell:k}));doMoves(selFrom(),region,false)}
+ // the gems closest to the tapped spot go first, so the fill starts where you tap
+ const region=regionFrom(i,c.t).map(k=>({cell:k}));doMoves(sortNear(selFrom(),cxy(i)),region,false)}
 function iSlot(k){if(I.won)return;IV&&IV.clearHint();const v=I.tray[k];
  // with board gems lifted, an empty slot (or one of the same colour, while there is room) takes them; tapping another tray gem picks that gem instead
  if(I.sel&&I.sel.cells&&(v==null||(v===I.sel.col&&I.tray.some(x=>x==null)))){doMoves(sortNear(selFrom(),[9,26]),[],true);return}
