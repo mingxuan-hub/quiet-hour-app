@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-e</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-f</span></p>
  </div>
 </section>
 
@@ -1133,13 +1133,16 @@ function QHInlay2D(canvas){
    ctx.save();ctx.globalAlpha=.16;rr(ctx,x+s*.12,y+s*.16+arc*.18,s*.76,s*.76,s*.18);ctx.fillStyle='#000';ctx.filter=`blur(${Math.max(1,cs*.15)}px)`;ctx.fill();ctx.restore();
    blit('gem',f.ci,x,y,s)}}
  // gems are drawn from a few cached sizes (three per doubling) and scaled, so bounces, flights and zoom never make new images mid-animation
+ // once nothing is flying, the board and tray are set back to the game's own state, so a quick tap that cut an animation short can never leave a hole or a stale gem
+ let live=null;function resync(){if(!live)return;const lt=live.tray,lc=live.cells;for(let k=0;k<TRAYN;k++){const v=lt[k];tray[k]=v==null?null:(tray[k]&&tray[k].g===v&&!tray[k].incoming?tray[k]:{g:v})}
+  for(let i=0;i<N;i++){const c=cells[i],g=lc[i].g;if(c.g!==g||c.incoming){c.g=g;c.incoming=false}}}
  function blit(kind,ci,x,y,size){const q=Math.pow(2,Math.ceil(Math.log2(Math.max(1,size))*3)/3),img=sprite(kind,ci,Math.round(q*4)/4),k=size/(Math.round(q*4)/4),p=img._pad*k;ctx.drawImage(img,x-p,y-p,img.width/dpr*k,img.height/dpr*k)}
 
  function busy(){const t=now();return !!zAnim||hov.size>0||hint.size>0||flights.length>0||(winT>=0&&t-winT<600)||t<flashEnd||(shakeW&&t-shakeT<380)}
  function loop(){raf=0;const t=now();
   if(zAnim){const q=Math.min(1,(t-zAnim.t0)/zAnim.dur),k=1-Math.pow(1-q,3);Z=zAnim.z0+(1-zAnim.z0)*k;panX=zAnim.px*(1-k);panY=zAnim.py*(1-k);if(q>=1){Z=1;panX=panY=0;const r=zAnim.res;zAnim=null;r()}}
   for(const [key,v] of hov){/* settle toward 1 */const nv=v+(1-v)*.3;hov.set(key,nv>.995?1:nv)}
-  for(let j=flights.length-1;j>=0;j--){const f=flights[j];if(t>=f.t0+f.dur){f.land();flights.splice(j,1)}}
+  for(let j=flights.length-1;j>=0;j--){const f=flights[j];if(t>=f.t0+f.dur){f.land();flights.splice(j,1);if(!flights.length)resync()}}
   draw();if(busy())raf=requestAnimationFrame(loop)}
  function kick(){if(!raf)raf=requestAnimationFrame(loop)}
  // a picture of the whole board, drawn once when a pinch or drag starts, so moving fingers only move one image
@@ -1149,7 +1152,7 @@ function QHInlay2D(canvas){
   snap=c;snapS=S}
 
  const V={
-  build(st){Z=1;panX=0;panY=0;pal=st.pal;if(st.gw){GW=st.gw;GH=st.gh}N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
+  build(st){live=st;Z=1;panX=0;panY=0;pal=st.pal;if(st.gw){GW=st.gw;GH=st.gh}N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
    cells=st.cells.map(c=>({t:c.t,g:c.g}));grout=pal.map(h=>rgb(hx(h)));makeGrout();tray=st.tray.map(v=>v==null?null:{g:v});flights.length=0;ver.clear();hov.clear();hint.clear();winT=-1;flashAt=new Float64Array(N).fill(-1);flAC.clear();flashEnd=0;sprites.clear();layout();draw()},
   resize(w,h){W=Math.max(1,w);H=Math.max(1,h);dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);layout();if(cells.length)draw()},
   pick(x,y){if(x>=ox&&x<ox+GW*cs&&y>=oy&&y<oy+GH*cs){const cx=Math.floor((x-ox+panX)/(cs*Z)),cy=Math.floor((y-oy+panY)/(cs*Z));if(cx>=0&&cx<GW&&cy>=0&&cy<GH)return{cell:cy*GW+cx};return null}
@@ -1157,7 +1160,9 @@ function QHInlay2D(canvas){
   hover(list){const keep=new Set(list.map(w=>w.cell!=null?'c'+w.cell:'s'+w.slot));for(const k of [...hov.keys()])if(!keep.has(k))hov.delete(k);for(const k of keep)if(!hov.has(k))hov.set(k,0);draw();kick()},
   move(moves){V.clearHint();const jobs=[],ss=slotSize();const key=t=>t.cell!=null?'c'+t.cell:'s'+t.slot;
    moves.forEach(m=>{const k=key(m.from);ver.set(k,(ver.get(k)||0)+1);if(m.from.cell!=null)cells[m.from.cell].incoming=false});
-   const src=moves.map(m=>m.from.cell!=null?(cells[m.from.cell].incoming?cells[m.from.cell].inc:cells[m.from.cell].g):(tray[m.from.slot]&&tray[m.from.slot].g));
+   // each flying gem takes its colour from the game's own state at its destination, never from what the screen happened to show
+   const old=m=>m.from.cell!=null?(cells[m.from.cell].incoming?cells[m.from.cell].inc:cells[m.from.cell].g):(tray[m.from.slot]&&tray[m.from.slot].g);
+   const src=moves.map(m=>{if(live){const v=m.to.cell!=null?live.cells[m.to.cell].g:live.tray[m.to.slot];if(v!=null)return v}return old(m)});
    // a board gem leaves its cell only when its own flight starts, so the group lifts off one by one; tray gems leave at once
    // every gem, board or tray, leaves its place only when its own flight starts, so they go out one by one
    moves.forEach(m=>{if(m.from.cell==null)hov.delete('s'+m.from.slot)});
