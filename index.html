@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-d</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-e</span></p>
  </div>
 </section>
 
@@ -1132,7 +1132,8 @@ function QHInlay2D(canvas){
    const s=f.s0+(f.s1-f.s0)*k+Math.sin(q*Math.PI)*cs*.12,x=f.x0+(f.x1-f.x0)*k-(s-f.s0)/2*0,y=f.y0+(f.y1-f.y0)*k-arc;
    ctx.save();ctx.globalAlpha=.16;rr(ctx,x+s*.12,y+s*.16+arc*.18,s*.76,s*.76,s*.18);ctx.fillStyle='#000';ctx.filter=`blur(${Math.max(1,cs*.15)}px)`;ctx.fill();ctx.restore();
    blit('gem',f.ci,x,y,s)}}
- function blit(kind,ci,x,y,size){const img=sprite(kind,ci,Math.round(size*4)/4);const p=img._pad;ctx.drawImage(img,x-p,y-p,img.width/dpr,img.height/dpr)}
+ // gems are drawn from a few cached sizes (three per doubling) and scaled, so bounces, flights and zoom never make new images mid-animation
+ function blit(kind,ci,x,y,size){const q=Math.pow(2,Math.ceil(Math.log2(Math.max(1,size))*3)/3),img=sprite(kind,ci,Math.round(q*4)/4),k=size/(Math.round(q*4)/4),p=img._pad*k;ctx.drawImage(img,x-p,y-p,img.width/dpr*k,img.height/dpr*k)}
 
  function busy(){const t=now();return !!zAnim||hov.size>0||hint.size>0||flights.length>0||(winT>=0&&t-winT<600)||t<flashEnd||(shakeW&&t-shakeT<380)}
  function loop(){raf=0;const t=now();
@@ -1158,14 +1159,15 @@ function QHInlay2D(canvas){
    moves.forEach(m=>{const k=key(m.from);ver.set(k,(ver.get(k)||0)+1);if(m.from.cell!=null)cells[m.from.cell].incoming=false});
    const src=moves.map(m=>m.from.cell!=null?(cells[m.from.cell].incoming?cells[m.from.cell].inc:cells[m.from.cell].g):(tray[m.from.slot]&&tray[m.from.slot].g));
    // a board gem leaves its cell only when its own flight starts, so the group lifts off one by one; tray gems leave at once
-   moves.forEach(m=>{if(m.from.cell==null){tray[m.from.slot]=null;hov.delete('s'+m.from.slot)}});
+   // every gem, board or tray, leaves its place only when its own flight starts, so they go out one by one
+   moves.forEach(m=>{if(m.from.cell==null)hov.delete('s'+m.from.slot)});
    moves.forEach((m,j)=>{const ci=src[j];if(ci==null)return;
     const[fx,fy]=m.from.cell!=null?cellXY(m.from.cell):slotXY(m.from.slot),[gx,gy]=m.to.cell!=null?cellXY(m.to.cell):slotXY(m.to.slot);
     const s0=m.from.cell!=null?cs*Z:ss,s1=m.to.cell!=null?cs*Z:ss;
-    if(m.to.cell!=null){cells[m.to.cell].incoming=true;cells[m.to.cell].inc=ci}else{tray[m.to.slot]={g:ci,incoming:true}}
+    if(m.to.cell!=null){cells[m.to.cell].incoming=true;cells[m.to.cell].inc=ci}
     const dist=Math.hypot(gx-fx,gy-fy)/cs;
     const tk=key(m.to),tv=(ver.get(tk)||0)+1;ver.set(tk,tv);
-    jobs.push(new Promise(res=>flights.push({ci,launch(){if(m.from.cell!=null){cells[m.from.cell].g=null;hov.delete('c'+m.from.cell)}},x0:fx,y0:fy,x1:gx,y1:gy,s0,s1,t0:now()+(m.delay||0),dur:Math.min(440,230+dist*11),hgt:Math.min(cs*2.6,cs*(.7+dist*.12)),
+    jobs.push(new Promise(res=>flights.push({ci,launch(){if(m.from.cell!=null){cells[m.from.cell].g=null;hov.delete('c'+m.from.cell)}else{const v=tray[m.from.slot];if(v&&!v.incoming)tray[m.from.slot]=null}if(m.to.cell==null)tray[m.to.slot]={g:ci,incoming:true}},x0:fx,y0:fy,x1:gx,y1:gy,s0,s1,t0:now()+(m.delay||0),dur:Math.min(440,230+dist*11),hgt:Math.min(cs*2.6,cs*(.7+dist*.12)),
      land(){if(ver.get(tk)!==tv){res();return}// that spot was emptied again before this gem got there
       if(m.to.cell!=null){cells[m.to.cell].g=ci;cells[m.to.cell].incoming=false;cells[m.to.cell].landT=now()}else tray[m.to.slot]={g:ci};res()}})))});
    kick();return Promise.all(jobs)},
@@ -1609,7 +1611,7 @@ function doMoves(froms,cellTos,toTray){const col=I.sel.col,mv=[];const freeN=I.t
  const keep=[];I.tray.forEach((v,k)=>{if(v!=null&&!removed.has(k))keep.push({col:v,from:{slot:k}})});
  const all=keep.concat(incoming),order=[];all.forEach(x=>{if(!order.includes(x.col))order.push(x.col)});
  all.sort((x,y)=>order.indexOf(x.col)-order.indexOf(y.col));
- const nt=Array(TRAYN).fill(null);all.forEach((x,j)=>{nt[j]=x.col;if(x.from.slot!==j)mv.push({from:x.from,to:{slot:j},delay:x.from.cell!=null?incoming.indexOf(x)*60:80})});
+ const nt=Array(TRAYN).fill(null);all.forEach((x,j)=>{nt[j]=x.col;if(x.from.slot!==j)mv.push({from:x.from,to:{slot:j},delay:x.from.cell!=null?incoming.indexOf(x)*60:(toTray?80:n*95+120)})});// tray gems left behind slide forward once the others have flown out
  I.tray=nt;
  if(IV){const pm=IV.move(mv,ivs);I.pending=Promise.all([I.pending||Promise.resolve(),pm])}
  const rest=froms.slice(n);if(I.sel.cells)iSetSel(rest.length?{cells:rest.map(f=>f.cell),col}:null);
