@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-c</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-d</span></p>
  </div>
 </section>
 
@@ -292,7 +292,7 @@ function makeLevel(L){
 
 
 // Inlay pictures: layered vector shapes rasterised to an 18 x 24 grid, with shading and outlines
-const IW=24,IH=32,SW=18,SH=24;// board cells; scenes are drawn in an 18 x 24 space and sampled onto the board
+let IW=36,IH=48;const SW=18,SH=24;// board cells; scenes are drawn in an 18 x 24 space and sampled onto the board
 const hx=h=>{if(h.length===4)h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
 const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
 function mixc(a,b,t){const x=hx(a),y=hx(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))}
@@ -644,10 +644,12 @@ function toneArt(s,col,r){if(s.noTone)return;const id=col._id,N=col.length,cnt=n
    // wide areas (sky, sea, fields) shade in soft horizontal bands; objects get light from the top left
    const t=wide?-(y+.5-cy)/h+.18*Math.sin(x*.55+ph):-((x+.5-cx)/w*.45+(y+.5-cy)/h*.8)+.12*Math.sin(x*.8+y*.5+ph);
    if(t>.45&&hi)col[i]=hi;else if(t<-.45&&lo)col[i]=lo})}}
-function picture(L){const n=ORDER.length,cyc=Math.floor((L-1)/n),r=rng(L*48271+7);
+// big pictures (36 x 48) for every level; small (24 x 32) only to finish a level started before the change
+function picture(L,small){const ow=IW,oh=IH;IW=small?24:36;IH=small?32:48;try{return picture0(L)}finally{IW=ow;IH=oh}}
+function picture0(L){const n=ORDER.length,cyc=Math.floor((L-1)/n),r=rng(L*48271+7);
  let order=ORDER.slice();if(cyc>0){const rr=rng(cyc*9973+1);order=order.map(v=>[rr(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1])}
  const key=order[(L-1)%n],s=scene();if(!OWNBG[key])BG[pk(r,['sky','dots','stripes','checks','sunset','meadow'])](s,r);else if(OWNBG[key]!=='x')BG[OWNBG[key]](s,r);
- SUB[key](s,r);if(DETAIL[key])DETAIL[key](s,r);const max=L<=3?7:L<=10?9:11;let p;
+ SUB[key](s,r);if(DETAIL[key])DETAIL[key](s,r);const max=(L<=3?7:L<=10?9:11)+(IW>=36?2:0);let p;
  if(ART[key]){// painted scenes keep their own designed colours: no automatic shading tones, no merging
   s.L.forEach(l=>{l.sh=0;if(l.ol===true)l.ol=false});const col=raster(s);toneArt(s,col,r);const pal=[];col.forEach(c=>{if(!pal.includes(c))pal.push(c)});p={pal,g:col.map(c=>pal.indexOf(c))}}
  else p=palettize(raster(s),max);
@@ -999,7 +1001,7 @@ if(typeof module!=='undefined')module.exports=QH3D;
    Placed gem: the cell's own colour, a flat rounded square with only a soft top light, so regions merge.
    Empty cell: the target colour washed pale, with a faint ghost of the facets. Never raised. */
 function QHInlay2D(canvas){
- const GW=typeof IW!=='undefined'?IW:18,GH=typeof IH!=='undefined'?IH:24,TRAYC=12;
+ let GW=typeof IW!=='undefined'?IW:18,GH=typeof IH!=='undefined'?IH:24;const TRAYC=12;
  const ctx=canvas.getContext('2d');
  let W=1,H=1,dpr=1,cs=10,ox=0,oy=0,tx=0,ty=0,sp=14,Z=1,panX=0,panY=0,pal=[],N=GW*GH,TRAYN=36;
  let cells=[],tray=[],targets=[],grout=[],groutImg=null;
@@ -1051,9 +1053,9 @@ function QHInlay2D(canvas){
    sq(g,o,o,s,r);g.fillStyle=rgb(darken(col,.12));g.fill();
    crown(o+ol,o+ol,s-2*ol,s-2*ol,r*.9,shiftL(col,.05),shiftL(col,-.008),shiftL(col,-.022));
   }else{// empty: a sunken socket like the reference: target-colour floor, soft inner shadow on every wall (deepest at the top), a thin light catch-light just below the bottom edge
-   const lum=(col[0]*.3+col[1]*.59+col[2]*.11)/255,base=lum>.82?mix(col,[196,190,184],.4):col,floor=darken(base,lum>.55?.12:lum>.3?.08:.04),sh=darken(base,lum>.55?.5:.5);
+   const lum=(col[0]*.3+col[1]*.59+col[2]*.11)/255,base=lum>.82?mix(col,[196,190,184],.4):col,floor=lum<.3?lighten(base,.14):darken(base,lum>.55?.12:.08),sh=darken(base,lum>.55?.5:.5);
    const hs=px*.92,ho=(px-hs)/2,hr=hs*.30;
-   sq(g,ho,ho+Math.max(1,px*.025),hs,hr);g.fillStyle=rgb(lighten(base,.42),.85);g.fill();// catch-light under the bottom edge
+   sq(g,ho,ho+Math.max(1,px*.025),hs,hr);g.fillStyle=rgb(lighten(base,lum<.3?.55:.42),lum<.3?.95:.85);g.fill();// catch-light under the bottom edge (brighter on dark colours, so holes still show)
    sq(g,ho,ho,hs,hr);g.fillStyle=rgb(floor);g.fill();
    g.save();sq(g,ho,ho,hs,hr);g.clip();
    // inner shadow: a frame around the hole, blurred, cast down into it
@@ -1078,8 +1080,9 @@ function QHInlay2D(canvas){
  // zoom: the board can be enlarged up to 4x and moved; the tray below never zooms
  function clampPan(){panX=Math.max(0,Math.min(GW*cs*(Z-1),panX));panY=Math.max(0,Math.min(GH*cs*(Z-1),panY))}
  const cellXY=i=>[ox-panX+(i%GW)*cs*Z,oy-panY+Math.floor(i/GW)*cs*Z];
- const slotXY=k=>[tx+(k%TRAYC)*sp+(sp-cs*1.18)/2,ty+cs*.3+Math.floor(k/TRAYC)*sp+(sp-cs*1.18)/2];
- const slotSize=()=>cs*1.18;
+ // tray gems keep the same share of their slot whatever the board size
+ const slotSize=()=>sp*.59;
+ const slotXY=k=>[tx+(k%TRAYC)*sp+(sp-slotSize())/2,ty+cs*.3+Math.floor(k/TRAYC)*sp+(sp-slotSize())/2];
 
  // ---- drawing ----
  function draw(){const t=now();for(const f of flights)if(t>=f.t0&&!f.launched){f.launched=true;f.launch&&f.launch()}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
@@ -1116,7 +1119,7 @@ function QHInlay2D(canvas){
   const pw=TRAYC*sp+cs*.5,ph=rows*sp+cs*.6;
   rr(ctx,tx-cs*.25,ty,pw,ph,cs*.5);ctx.fillStyle='rgba(8,20,23,.55)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=1;ctx.stroke();
   const ss=slotSize();
-  for(let k=0;k<TRAYN;k++){const[x,y]=slotXY(k);rr(ctx,x+ss*.04,y+ss*.04,ss*.92,ss*.92,ss*.2);ctx.fillStyle='#284045';ctx.fill();
+  for(let k=0;k<TRAYN;k++){const[x,y]=slotXY(k);rr(ctx,x+ss*.04,y+ss*.04,ss*.92,ss*.92,ss*.2);ctx.fillStyle='#1f3338';ctx.fill();
    ctx.save();rr(ctx,x+ss*.04,y+ss*.04,ss*.92,ss*.92,ss*.2);ctx.clip();ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(x,y,ss,ss*.14);ctx.restore();
    const v=tray[k];if(v==null||v.incoming)continue;const h=hov.get('s'+k);
    if(h!=null){lifted.push({kind:'gem',ci:v.g,x,y,h,size:ss});continue}
@@ -1145,7 +1148,7 @@ function QHInlay2D(canvas){
   snap=c;snapS=S}
 
  const V={
-  build(st){Z=1;panX=0;panY=0;pal=st.pal;N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
+  build(st){Z=1;panX=0;panY=0;pal=st.pal;if(st.gw){GW=st.gw;GH=st.gh}N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
    cells=st.cells.map(c=>({t:c.t,g:c.g}));grout=pal.map(h=>rgb(hx(h)));makeGrout();tray=st.tray.map(v=>v==null?null:{g:v});flights.length=0;ver.clear();hov.clear();hint.clear();winT=-1;flashAt=new Float64Array(N).fill(-1);flAC.clear();flashEnd=0;sprites.clear();layout();draw()},
   resize(w,h){W=Math.max(1,w);H=Math.max(1,h);dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);layout();if(cells.length)draw()},
   pick(x,y){if(x>=ox&&x<ox+GW*cs&&y>=oy&&y<oy+GH*cs){const cx=Math.floor((x-ox+panX)/(cs*Z)),cy=Math.floor((y-oy+panY)/(cs*Z));if(cx>=0&&cx<GW&&cy>=0&&cy<GH)return{cell:cy*GW+cx};return null}
@@ -1482,10 +1485,10 @@ function setDiff(el,d){el.className='dchip d'+d;el.textContent=DNAMES[d]}
 const rate=(v,c)=>v<c[0]?0:v<c[1]?1:v<c[2]?2:3;
 function pourDiff(lv){return rate(lv.par+lv.hid.flat().filter(Boolean).length*.5+lv.locks.filter(Boolean).length*8,[94,120,137])}
 function groups8(g,W,H){const seen=new Uint8Array(g.length);let n=0;for(let i=0;i<g.length;i++){if(seen[i])continue;n++;const st=[i];seen[i]=1;while(st.length){const c=st.pop(),x=c%W,y=(c/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const j=yy*W+xx;if(!seen[j]&&g[j]===g[c]){seen[j]=1;st.push(j)}}}}return n}
-function inlayDiff(pic,start){return rate(groups8(start,IGW,IGH)+3*new Set(pic.g.flat()).size,[55,71,79])}
+function inlayDiff(pic,start){return rate(groups8(start,pic.g[0].length,pic.g.length)+3*new Set(pic.g.flat()).size,pic.g[0].length===24?[55,71,79]:[61,80,90])}
 function perchDiff(N){return N<=6?0:N===7?1:N===8?2:3}
-function diffFor(game,L){S.diffs=S.diffs||{};const k=game+'v2:'+L;if(S.diffs[k]!=null)return S.diffs[k];
- let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i')d=inlayDiff(picture(L),iMake(L));else d=perchDiff(perchSize(L));
+function diffFor(game,L){S.diffs=S.diffs||{};const k=game+'v3:'+L+(game==='i'&&S.inlay.cur&&S.inlay.cur.level===L&&S.inlay.cur.sz==='s'?'s':'');if(S.diffs[k]!=null)return S.diffs[k];
+ let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i'){const sm=!!(S.inlay.cur&&S.inlay.cur.level===L&&S.inlay.cur.sz==='s');d=inlayDiff(picture(L,sm),iMake(L,sm))}else d=perchDiff(perchSize(L));
  S.diffs[k]=d;const ks=Object.keys(S.diffs);if(ks.length>60)delete S.diffs[ks[0]];return d}
 function hubDiffs(){const todo=[['p',S.pour.level,'Pour'],['i',S.inlay.level,'Inlay'],['r',S.perch.level,'Perch']];let i=0;
  const step=()=>{if(i>=todo.length){save();return}const[g,L,n]=todo[i++];let el=$('#art'+n+' .dchip');if(!el){el=document.createElement('span');$('#art'+n).appendChild(el)}setDiff(el,diffFor(g,L));setTimeout(step,0)};setTimeout(step,30)}
@@ -1549,11 +1552,13 @@ $('#pHint').onclick=()=>{if(P.won||!PV)return;clearHints();setSel(-1);
  else toast('Hard to see from here. Try undoing a step.')};
 pCanvas.addEventListener('pointerdown',e=>{if(!PV||!P.built)return;e.preventDefault();const r=pCanvas.getBoundingClientRect(),i=PV.pick(e.clientX-r.left,e.clientY-r.top);if(i>=0)pTap(i)});
 /* ---------- Inlay ---------- */
-const IGW=IW,IGH=IH,TRAYN=36;
+let IGW=36,IGH=48,TRAYN=48;
+function iSetSize(small){IGW=small?24:36;IGH=small?32:48;TRAYN=small?36:48}
 const I={level:0,pic:null,cells:[],tray:[],init:null,won:false,built:false};
 let IV=null;const iCanvas=$('#iCanvas');
 // every gem starts on a spot of another color; gems arrive in small connected groups
-function iMake(L){const p=picture(L),r=rng(L*92821+17),t=p.g.flat(),n=t.length;
+function iMake(L,small){const ow=IGW,oh=IGH;iSetSize(!!small);try{return iMake0(L,small)}finally{IGW=ow;IGH=oh;TRAYN=ow===24?36:48}}
+function iMake0(L,small){const p=picture(L,small),r=rng(L*92821+17),t=p.g.flat(),n=t.length;
  const maxS=L<=2?6:L<=6?8:10,blob=Array(n).fill(-1);let nb=0;
  for(const s0 of t.map((_,i)=>i).sort(()=>r()-.5)){if(blob[s0]>=0)continue;const want=2+Math.floor(r()*(maxS-1)),cells=[s0];blob[s0]=nb;
   for(let q=0;q<cells.length&&cells.length<want;q++){const[x,y]=[cells[q]%IGW,Math.floor(cells[q]/IGW)];for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]].sort(()=>r()-.5)){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=IGW||yy>=IGH)continue;const j=yy*IGW+xx;if(blob[j]<0&&t[j]===t[s0]&&cells.length<want){blob[j]=nb;cells.push(j)}}}nb++}
@@ -1565,11 +1570,13 @@ function iMake(L){const p=picture(L),r=rng(L*92821+17),t=p.g.flat(),n=t.length;
  const k=Math.min(n-mx,mx+Math.floor(r()*Math.max(1,n-2*mx)));// a shift of at least the largest color count moves every gem off its color
  const g=Array(n);order.forEach((cell,i)=>{g[cell]=t[order[(i+k)%n]]});
  return g}
-function iSave(){S.inlay.cur={v:6,level:I.level,g:I.cells.map(c=>c.g),tray:I.tray,init:I.init};save()}
-const ivs={get pal(){return I.pic.pal},get cells(){return I.cells},get tray(){return I.tray}};
-function inlayLoad(){const L=S.inlay.level,c=S.inlay.cur;I.level=L;I.pic=picture(L);const t=I.pic.g.flat();
+function iSave(){S.inlay.cur={v:6,sz:I.small?'s':'b',level:I.level,g:I.cells.map(c=>c.g),tray:I.tray,init:I.init};save()}
+const ivs={get gw(){return IGW},get gh(){return IGH},get pal(){return I.pic.pal},get cells(){return I.cells},get tray(){return I.tray}};
+function inlayLoad(){const L=S.inlay.level,c=S.inlay.cur;I.level=L;
+ // a level started before the big pictures keeps its small board until it is finished
+ I.small=!!(c&&c.v===6&&c.level===L&&Array.isArray(c.g)&&(c.sz==='s'||(!c.sz&&c.g.length===768)));iSetSize(I.small);I.pic=picture(L,I.small);const t=I.pic.g.flat();
  let g,tr;const sameCounts=c&&Array.isArray(c.g)&&(()=>{const a={};t.forEach(v=>a[v]=(a[v]||0)+1);c.g.forEach(v=>{if(v!=null)a[v]=(a[v]||0)-1});(c.tray||[]).forEach(v=>{if(v!=null)a[v]=(a[v]||0)-1});return Object.values(a).every(x=>x===0)})();
- if(c&&c.v===6&&c.level===L&&Array.isArray(c.g)&&c.g.length===t.length&&sameCounts){g=c.g;tr=c.tray;I.init=c.init||c.g}else{g=iMake(L);tr=[];I.init=g.slice()}
+ if(c&&c.v===6&&c.level===L&&Array.isArray(c.g)&&c.g.length===t.length&&sameCounts){g=c.g;tr=c.tray;I.init=c.init||c.g}else{g=iMake(L,I.small);tr=[];I.init=g.slice()}
  I.cells=t.map((v,i)=>({t:v,g:g[i]}));I.tray=Array.from({length:TRAYN},(_,k)=>tr&&tr[k]!=null?tr[k]:null);I.won=false;I.sel=null;iSave();iBuild()}
 function iBuild(){I.built=false;I.pending=null;I.doneCols=iDoneCols();if(!IV)return;iSize();IV.build(ivs);I.built=true;iBar()}
 function iSize(){const r=$('#iStage').getBoundingClientRect();if(IV&&r.width)IV.resize(r.width,r.height)}
