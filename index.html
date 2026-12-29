@@ -163,7 +163,7 @@ html:not([data-view=hub]) .blob{display:none}
    <button class="tile" id="goInlay" aria-label="Play Inlay"><span class="art" id="artInlay"></span><span class="tb"><div><h2>Inlay</h2><p>Set gems, reveal a picture.</p></div><span class="pill" id="lvInlay">Level 1</span></span></button>
    <button class="tile" id="goPerch" aria-label="Play Perch"><span class="art" id="artPerch"></span><span class="tb"><div><h2>Perch</h2><p>One bird in every patch.</p></div><span class="pill" id="lvPerch">Level 1</span></span></button>
   </div>
-  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.23-f</span></p>
+  <p class="foot">No ads, no accounts. Your levels are saved on this device.<br><span class="ver">Version 2026.12.29-a</span></p>
  </div>
 </section>
 
@@ -1128,13 +1128,18 @@ function QHInlay2D(canvas){
   drawLifted(lifted);
   
   // flights
-  for(const f of flights){if(t<f.t0)continue;if(!f.launched){f.launched=true;f.launch&&f.launch()}const q=Math.min(1,(t-f.t0)/f.dur),k=ease(q),arc=Math.sin(q*Math.PI)*f.hgt;
-   const s=f.s0+(f.s1-f.s0)*k+Math.sin(q*Math.PI)*cs*.12,x=f.x0+(f.x1-f.x0)*k-(s-f.s0)/2*0,y=f.y0+(f.y1-f.y0)*k-arc;
-   ctx.save();ctx.globalAlpha=.16;rr(ctx,x+s*.12,y+s*.16+arc*.18,s*.76,s*.76,s*.18);ctx.fillStyle='#000';ctx.filter=`blur(${Math.max(1,cs*.15)}px)`;ctx.fill();ctx.restore();
+  // a flight is worked out every frame from its cell or slot, so zooming or panning mid-flight keeps it on course
+  const fpos=r=>r.cell!=null?cellXY(r.cell):slotXY(r.slot),fsz=r=>r.cell!=null?cs*Z:slotSize();
+  for(const f of flights){if(t<f.t0)continue;if(!f.launched){f.launched=true;f.launch&&f.launch()}const q=Math.min(1,(t-f.t0)/f.dur),k=ease(q),hgt=Math.min(cs*Z*2.6,cs*Z*(.7+f.dist*.12)),arc=Math.sin(q*Math.PI)*hgt;
+   const[x0,y0]=fpos(f.fr),[x1,y1]=fpos(f.tr),s0=fsz(f.fr),s1=fsz(f.tr);
+   const s=s0+(s1-s0)*k+Math.sin(q*Math.PI)*cs*.12,x=x0+(x1-x0)*k,y=y0+(y1-y0)*k-arc;
+   // soft shadow without a blur filter (a blur filter on every flying gem is slow on phones)
+   ctx.save();ctx.globalAlpha=.1;rr(ctx,x+s*.06,y+s*.12+arc*.18,s*.88,s*.88,s*.24);ctx.fillStyle='#000';ctx.fill();ctx.globalAlpha=.1;rr(ctx,x+s*.14,y+s*.2+arc*.18,s*.72,s*.72,s*.2);ctx.fill();ctx.restore();
    blit('gem',f.ci,x,y,s)}}
  // gems are drawn from a few cached sizes (three per doubling) and scaled, so bounces, flights and zoom never make new images mid-animation
  // once nothing is flying, the board and tray are set back to the game's own state, so a quick tap that cut an animation short can never leave a hole or a stale gem
- let live=null;function resync(){if(!live)return;const lt=live.tray,lc=live.cells;for(let k=0;k<TRAYN;k++){const v=lt[k];tray[k]=v==null?null:(tray[k]&&tray[k].g===v&&!tray[k].incoming?tray[k]:{g:v})}
+ const queued=new Set();
+ let live=null;function resync(){queued.clear();if(!live)return;const lt=live.tray,lc=live.cells;for(let k=0;k<TRAYN;k++){const v=lt[k];tray[k]=v==null?null:(tray[k]&&tray[k].g===v&&!tray[k].incoming?tray[k]:{g:v})}
   for(let i=0;i<N;i++){const c=cells[i],g=lc[i].g;if(c.g!==g||c.incoming){c.g=g;c.incoming=false}}}
  function blit(kind,ci,x,y,size){const q=Math.pow(2,Math.ceil(Math.log2(Math.max(1,size))*3)/3),img=sprite(kind,ci,Math.round(q*4)/4),k=size/(Math.round(q*4)/4),p=img._pad*k;ctx.drawImage(img,x-p,y-p,img.width/dpr*k,img.height/dpr*k)}
 
@@ -1152,12 +1157,12 @@ function QHInlay2D(canvas){
   snap=c;snapS=S}
 
  const V={
-  build(st){live=st;Z=1;panX=0;panY=0;pal=st.pal;if(st.gw){GW=st.gw;GH=st.gh}N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
+  build(st){live=st;queued.clear();Z=1;panX=0;panY=0;pal=st.pal;if(st.gw){GW=st.gw;GH=st.gh}N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);
    cells=st.cells.map(c=>({t:c.t,g:c.g}));grout=pal.map(h=>rgb(hx(h)));makeGrout();tray=st.tray.map(v=>v==null?null:{g:v});flights.length=0;ver.clear();hov.clear();hint.clear();winT=-1;flashAt=new Float64Array(N).fill(-1);flAC.clear();flashEnd=0;sprites.clear();layout();draw()},
   resize(w,h){W=Math.max(1,w);H=Math.max(1,h);dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);layout();if(cells.length)draw()},
   pick(x,y){if(x>=ox&&x<ox+GW*cs&&y>=oy&&y<oy+GH*cs){const cx=Math.floor((x-ox+panX)/(cs*Z)),cy=Math.floor((y-oy+panY)/(cs*Z));if(cx>=0&&cx<GW&&cy>=0&&cy<GH)return{cell:cy*GW+cx};return null}
    const ss=slotSize();for(let k=0;k<TRAYN;k++){const[sx,sy]=slotXY(k);if(x>=sx-sp*.12&&x<=sx+ss+sp*.12&&y>=sy-sp*.12&&y<=sy+ss+sp*.12)return{slot:k}}return null},
-  hover(list){const keep=new Set(list.map(w=>w.cell!=null?'c'+w.cell:'s'+w.slot));for(const k of [...hov.keys()])if(!keep.has(k))hov.delete(k);for(const k of keep)if(!hov.has(k))hov.set(k,0);draw();kick()},
+  hover(list){const keep=new Set(list.map(w=>w.cell!=null?'c'+w.cell:'s'+w.slot));for(const k of [...hov.keys()])if(!keep.has(k)&&!queued.has(k))hov.delete(k);for(const k of keep)if(!hov.has(k))hov.set(k,0);draw();kick()},
   move(moves){V.clearHint();const jobs=[],ss=slotSize();const key=t=>t.cell!=null?'c'+t.cell:'s'+t.slot;
    moves.forEach(m=>{const k=key(m.from);ver.set(k,(ver.get(k)||0)+1);if(m.from.cell!=null)cells[m.from.cell].incoming=false});
    // each flying gem takes its colour from the game's own state at its destination, never from what the screen happened to show
@@ -1165,14 +1170,15 @@ function QHInlay2D(canvas){
    const src=moves.map(m=>{if(live){const v=m.to.cell!=null?live.cells[m.to.cell].g:live.tray[m.to.slot];if(v!=null)return v}return old(m)});
    // a board gem leaves its cell only when its own flight starts, so the group lifts off one by one; tray gems leave at once
    // every gem, board or tray, leaves its place only when its own flight starts, so they go out one by one
-   moves.forEach(m=>{if(m.from.cell==null)hov.delete('s'+m.from.slot)});
+   // gems waiting their turn to fly stay lifted until their own flight starts
+   moves.forEach(m=>{const k=key(m.from);if(hov.has(k))queued.add(k)});
    moves.forEach((m,j)=>{const ci=src[j];if(ci==null)return;
     const[fx,fy]=m.from.cell!=null?cellXY(m.from.cell):slotXY(m.from.slot),[gx,gy]=m.to.cell!=null?cellXY(m.to.cell):slotXY(m.to.slot);
     const s0=m.from.cell!=null?cs*Z:ss,s1=m.to.cell!=null?cs*Z:ss;
     if(m.to.cell!=null){cells[m.to.cell].incoming=true;cells[m.to.cell].inc=ci}
-    const dist=Math.hypot(gx-fx,gy-fy)/cs;
+    const dist=Math.hypot(gx-fx,gy-fy)/(cs*Z);
     const tk=key(m.to),tv=(ver.get(tk)||0)+1;ver.set(tk,tv);
-    jobs.push(new Promise(res=>flights.push({ci,launch(){if(m.from.cell!=null){cells[m.from.cell].g=null;hov.delete('c'+m.from.cell)}else{const v=tray[m.from.slot];if(v&&!v.incoming)tray[m.from.slot]=null}if(m.to.cell==null)tray[m.to.slot]={g:ci,incoming:true}},x0:fx,y0:fy,x1:gx,y1:gy,s0,s1,t0:now()+(m.delay||0),dur:Math.min(440,230+dist*11),hgt:Math.min(cs*2.6,cs*(.7+dist*.12)),
+    jobs.push(new Promise(res=>flights.push({ci,launch(){const fk=key(m.from);queued.delete(fk);hov.delete(fk);if(m.from.cell!=null){cells[m.from.cell].g=null}else{const v=tray[m.from.slot];if(v&&!v.incoming)tray[m.from.slot]=null}if(m.to.cell==null)tray[m.to.slot]={g:ci,incoming:true}},fr:m.from,tr:m.to,dist,t0:now()+(m.delay||0),dur:Math.min(440,230+dist*11),
      land(){if(ver.get(tk)!==tv){res();return}// that spot was emptied again before this gem got there
       if(m.to.cell!=null){cells[m.to.cell].g=ci;cells[m.to.cell].incoming=false;cells[m.to.cell].landT=now()}else tray[m.to.slot]={g:ci};res()}})))});
    kick();return Promise.all(jobs)},
