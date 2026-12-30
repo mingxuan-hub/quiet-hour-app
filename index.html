@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script>if(navigator.standalone)document.documentElement.classList.add('standalone')</script>
 <title>Quiet Hour</title>
-<meta name="claude:search" content="A calm, ad-free collection of small daily puzzle games with endless levels, drawn in 3D. The home screen is one picture of three liquid layers that open Pour, a liquid sorting puzzle with glass tubes, hidden layers and frozen tubes, and Inlay, a gem picture puzzle where you lift groups of glossy gems into matching spots, using a tray, until a pixel picture shows. Deep teal look, undo, hints and saved progress. Similar to water sort and colour sort puzzles.">
+<meta name="claude:search" content="A calm, ad-free collection of small daily puzzle games with endless levels, drawn like a flat paper poster. The home screen is one picture of three liquid layers that open Pour, a liquid sorting puzzle with glass tubes, hidden layers and frozen tubes, and Inlay, a gem picture puzzle where you lift groups of cut gems into matching spots, using a tray, until a pixel picture shows. Deep teal look, undo, hints and saved progress. Similar to water sort and colour sort puzzles.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -170,6 +170,7 @@ html.po[data-view=perch]{--l0:#f0a550;--l1:#e08b3c;--crest:#fac57c;--word:#fac57
 .po #rLeft .hearts b{color:#f0838b}
 /* finish card: the game's liquid rises */
 .po .sheet{padding:0;background:rgba(8,22,30,.4);place-items:end stretch}
+html.po[data-view=inlay] .sheet{background:none}/* the finished picture is the reward: leave it bright */
 .po .card{position:relative;max-width:none;border-radius:0;box-shadow:none;background:linear-gradient(var(--l0) 24px,var(--l1));color:var(--onl);padding:14px max(22px,calc(50vw - 200px)) calc(max(14px,env(safe-area-inset-bottom)) + 10px)}
 .po .card::before{content:"";position:absolute;left:0;right:0;top:calc(4px - var(--sw));height:var(--sw);background:var(--wave) 0 0/100% 100% no-repeat}
 .po .card::after{content:"";position:absolute;left:0;right:0;top:100%;height:80px;background:var(--l1)}
@@ -201,7 +202,7 @@ html.po[data-view=perch]{--l0:#f0a550;--l1:#e08b3c;--crest:#fac57c;--word:#fac57
   <h2><span id="pLevel">Level 1</span><span class="dchip" id="pDiff"></span><small id="pMoves">0 pours</small></h2>
   <button class="ib" data-sound aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
  </div>
- <div class="stage" id="pStage"><canvas id="pCanvas" class="gl"></canvas><p class="load">Setting up the glass…</p></div>
+ <div class="stage" id="pStage"><canvas id="pCanvas" class="gl"></canvas></div>
  <div class="tools">
   <button class="tool" id="pUndo"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg>Undo</button>
   <button class="tool" id="pRestart"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>Restart</button>
@@ -216,7 +217,7 @@ html.po[data-view=perch]{--l0:#f0a550;--l1:#e08b3c;--crest:#fac57c;--word:#fac57
   <h2><span id="iLevel">Level 1</span><span class="dchip" id="iDiff"></span><small id="iLeft">0 gems to set</small></h2>
   <button class="ib" data-sound aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
  </div>
- <div class="stage" id="iStage"><canvas id="iCanvas" class="gl"></canvas><p class="load">Polishing the gems…</p></div>
+ <div class="stage" id="iStage"><canvas id="iCanvas" class="gl"></canvas></div>
  <div class="tools">
   <button class="tool" id="iHint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
   <button class="tool" id="iShuffle"><svg viewBox="0 0 24 24"><path d="M3 7h4c4 0 6 10 10 10h4M3 17h4c1.6 0 2.8-1.6 3.8-3.5M14.2 9.5C15.2 8 16.2 7 17 7h4"/><path d="M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Shuffle</button>
@@ -242,8 +243,73 @@ html.po[data-view=perch]{--l0:#f0a550;--l1:#e08b3c;--crest:#fac57c;--word:#fac57
 <div class="sheet" id="sheet" hidden><div class="card"><h3 id="sTitle"></h3><p id="sText"></p><div class="row"><button class="btn" id="sHome">Games</button><button class="btn main" id="sNext">Next level</button></div></div></div>
 
 <script>
+/* ---------- One style for every game, taken from the home poster ----------
+   Colour lives in OKLCH, so lightness and chroma mean the same thing for every hue.
+   See docs/style.md for the rules; the three games draw all their objects through the helpers here. */
+const QS=(()=>{
+ const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,gam=v=>v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055;
+ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+ const toLch=h=>{const[r,g,b]=hex(h).map(v=>lin(v/255)),l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  const L=.2104542553*l+.793617785*m-.0040720468*s,a=1.9779984951*l-2.428592205*m+.4505937099*s,B=.0259040371*l+.7827717662*m-.808675766*s;return[L,Math.hypot(a,B),(Math.atan2(B,a)*180/Math.PI+360)%360]};
+ const raw=(L,C,H)=>{const a=C*Math.cos(H*Math.PI/180),b=C*Math.sin(H*Math.PI/180),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+  return[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s]};
+ const ok=c=>c.every(v=>v>=-.0005&&v<=1.0005);
+ // a colour from lightness, chroma and hue; chroma gives way when the screen can't show it
+ const lch=(L,C,H)=>{L=Math.max(0,Math.min(1,L));if(!ok(raw(L,C,H))){let lo=0,hi=C;for(let i=0;i<14;i++){const m=(lo+hi)/2;ok(raw(L,m,H))?lo=m:hi=m}C=lo}return toHex(raw(L,C,H).map(v=>gam(Math.max(0,Math.min(1,v)))*255))};
+ // the swatch book: every coloured thing in every game is one of these. [hue name]: [lightness, chroma, hue] from deep to pale.
+ // chroma follows the poster: about .15 for warm mid tones, .09 for cool ones, less toward both ends
+ const BOOK={rose:[[.42,.105,12],[.576,.154,12],[.70,.125,15],[.84,.068,18]],
+  rust:[[.44,.095,38],[.60,.135,42],[.73,.12,46]],
+  amber:[[.60,.11,66],[.779,.134,67],[.86,.105,74],[.93,.055,78]],
+  cork:[[.31,.045,48],[.405,.077,44],[.56,.085,52],[.74,.075,60]],
+  lemon:[[.58,.10,90],[.70,.115,95],[.87,.115,95]],
+  leaf:[[.36,.06,150],[.50,.088,143],[.65,.105,138],[.81,.085,130]],
+  teal:[[.37,.06,190],[.526,.084,187],[.669,.095,181],[.84,.06,180]],
+  sky:[[.42,.07,232],[.57,.088,230],[.72,.08,225],[.87,.045,215]],
+  blue:[[.35,.085,264],[.48,.11,262],[.62,.10,260],[.77,.065,258]],
+  violet:[[.35,.085,304],[.49,.11,303],[.64,.10,300],[.80,.062,302]],
+  plum:[[.39,.09,345],[.54,.12,348],[.68,.11,350],[.83,.065,350]],
+  stone:[[.52,.018,80],[.70,.02,80],[.86,.024,80],[.968,.029,81]],
+  night:[[.235,.032,232],[.315,.046,228]]};
+ const SW={};for(const k in BOOK)SW[k]=BOOK[k].map(v=>lch(...v));
+ const all=[];for(const k in SW)SW[k].forEach((h,i)=>all.push({id:k+i,h}));
+ // give every colour of an Inlay picture its own swatch from the book: as close as possible to the picture's own colour,
+ // while any two swatches in one picture stay clearly apart (T, in deltaE 2000; dist is the picture maker's own measure)
+ const CORE=new Set(['rose1','teal1','teal2','amber1','amber2','stone3','blue0']);// the poster's own colours win a close call
+ const GREY=new Set(['stone0','stone1','stone2']);// the poster has no greys: only a thing that is grey itself gets one
+ let M=null;const memo=new Map();
+ function fit(pal,counts,dist,T){const key=pal.join()+T;if(memo.has(key))return memo.get(key);if(!M)M=all.map(a=>all.map(b=>dist(a.h,b.h)));
+  const n=pal.length,m=all.length,tot=counts.reduce((a,b)=>a+b,0),w=counts.map(c=>.35+Math.sqrt(c/tot)*2),own=pal.map(p=>{const c=toLch(p)[1];return all.map(s=>dist(p,s.h)-(CORE.has(s.id)?4:0)+(GREY.has(s.id)&&c>.035?16:0))});
+  const L0=pal.map(p=>toLch(p)[0]),dL=pal.map((_,i)=>all.map(s=>Math.abs(toLch(s.h)[0]-L0[i])*40));
+  const one=(i,c,a)=>{let v=(own[i][c]+dL[i][c]*.5)*w[i];for(let j=0;j<n;j++)if(j!==i&&a[j]>=0){const d=M[c][a[j]];if(d<T||c===a[j])v+=(c===a[j]?400:0)+(T-d)*14}return v};
+  const order=[...Array(n).keys()].sort((a,b)=>counts[b]-counts[a]),a=Array(n).fill(-1);
+  for(const i of order){let b=0,bv=1e9;for(let c=0;c<m;c++){const v=one(i,c,a);if(v<bv){bv=v;b=c}}a[i]=b}
+  for(let pass=0;pass<12;pass++){let ch=false;for(const i of order){let b=a[i],bv=one(i,b,a);for(let c=0;c<m;c++){const v=one(i,c,a);if(v<bv-1e-6){bv=v;b=c}}if(b!==a[i]){a[i]=b;ch=true}}
+   for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v0=one(i,a[i],a)+one(j,a[j],a);const t=a[i];a[i]=a[j];a[j]=t;if(one(i,a[i],a)+one(j,a[j],a)>=v0-1e-6){a[j]=a[i];a[i]=t}else ch=true}if(!ch)break}
+  const out=a.map(c=>all[c].h);memo.set(key,out);return out}
+ // ---- one light, from the upper left: every colour has the same six flat tones ----
+ const tm=new Map(),tone=(h,d,c)=>{const[L,C,H]=toLch(h);return lch(L+d,C*c,H)};
+ function tones(h){let t=tm.get(h);if(!t){t={top:tone(h,.095,.72),left:tone(h,.045,.9),face:h,right:tone(h,-.075,1),bottom:tone(h,-.135,.98),deep:tone(h,-.2,.9)};tm.set(h,t)}return t}
+ const CREAM=SW.stone[3],INK='#0f2831';
+ function rr(g,x,y,w,h,r){r=Math.min(r,w/2,h/2);g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+ const mixT=(a,b,k)=>k>=1?b:toHex(hex(a).map((v,i)=>v+(hex(b)[i]-v)*k));
+ // a cut block, the poster's gem: four flat bevels and a face, one small cream glint. b = bevel, k = how strongly it stands out
+ function block(g,x,y,s,c,o={}){const b=s*(o.b||.2),r=s*(o.r||.17),k=o.k==null?1:o.k,t=tones(c),X=x+s,Y=y+s,f=(q,z)=>mixT(c,q,k*(z||1)),z=o.soft||1;// soft: calmer light bevels for tiny gems, so a full board doesn't shimmer
+  g.save();rr(g,x,y,s,s,r);g.clip();g.fillStyle=f(t.bottom);g.fillRect(x,y,s,s);
+  const P=(q,...p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fillStyle=q;g.fill()};
+  P(f(t.right,z),X,y,X,Y,X-b,Y-b,X-b,y+b);P(f(t.left,z),x,y,x+b,y+b,x+b,Y-b,x,Y);P(f(t.top,z),x,y,X,y,X-b,y+b,x+b,y+b);g.fillStyle=c;g.fillRect(x+b-.3,y+b-.3,s-2*b+.6,s-2*b+.6);g.restore();
+  if(o.glint!==false&&k>.6){const q=o.gs||1;g.globalAlpha*=o.ga||.8;g.fillStyle=CREAM;rr(g,x+b+s*.055*q,y+b+s*.055*q,s*.2*q,s*.075*q,s*.04*q);g.fill();g.globalAlpha/=o.ga||.8}}
+ // an empty place: a flat well in a deeper tone, dark along its top edge, a light lip under it
+ function well(g,x,y,s,c,o={}){const t=tones(c),r=s*(o.r||.18),floor=o.floor||tone(c,-.125,.95),top=o.top||tone(c,-.25,.85),lip=o.lip||t.top;
+  rr(g,x,y,s,s,r);g.fillStyle=top;g.fill();g.save();g.clip();rr(g,x+s*.075,y+s*.17,s*1.2,s*1.2,r);g.fillStyle=floor;g.fill();g.restore();
+  g.strokeStyle=lip;g.lineWidth=Math.max(.6,s*(o.lw||.075));g.lineCap='round';g.beginPath();g.moveTo(x+r*1.1,y+s-s*.1);g.lineTo(x+s-r*1.1,y+s-s*.1);g.globalAlpha*=.85;g.stroke();g.globalAlpha/=.85}
+ return{hex,toHex,toLch,lch,BOOK,SW,all,fit,tone,tones,rr,block,well,CREAM,INK,
+  BOARD:'#1c3a48',BOARD_LIP:'#112a36',WELL:'#0b1c25'}})();
+if(typeof module!=='undefined')module.exports=QS;
+
 // shared puzzle logic for Pour
-const PAL=['#5a1fb0','#63d43c','#d81f2a','#2ad2f0','#0e8c86','#ff8f1a','#2f6dff','#ffe23a','#ff4fbf','#7a3f14','#f7f7f4'];
+// liquids, from the swatch book in style.js: violet, leaf, rose, sky, teal, amber, blue, lemon, plum, cork, cream (saved levels keep these positions)
+const PAL=['#6d4f93','#437041','#c24a61','#b4dce7','#46a898','#f0a550','#6287c2','#ecd478','#e9b7cd','#6b3a24','#fff3df'];
 let CAP=4;
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function topRun(t){if(!t.length)return 0;const c=t[t.length-1];let r=1;while(r<t.length&&t[t.length-1-r]===c)r++;return r}
@@ -690,338 +756,201 @@ function picture0(L){const n=ORDER.length,cyc=Math.floor((L-1)/n),r=rng(L*48271+
  {const used=p.pal.map((_,i)=>p.g.includes(i)),idx=[];let k=0;used.forEach((u,i)=>{idx[i]=u?k++:-1});p.pal=p.pal.filter((_,i)=>used[i]);p.g=p.g.map(v=>idx[v])}
  const g=[];for(let y=0;y<IH;y++)g.push(p.g.slice(y*IW,y*IW+IW));return{name:NAMES[key],pal:p.pal,g}}
 
-// Quiet Hour 3D views (three.js). Factory so it can run in the page and in node tests.
-function QH3D(THREE,RoomEnvironment){
-const now=()=>performance.now();
-const EASE={
- lin:t=>t,
- out:t=>1-(1-t)**3,
- inOut:t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,
- back:t=>{const c=1.6;return 1+(c+1)*(t-1)**3+c*(t-1)**2},
- spring:t=>1-Math.cos(t*Math.PI*2.2)*Math.exp(-t*6.5),
- in:t=>t*t*t
-};
-function core(canvas,opts){
- const renderer=new THREE.WebGLRenderer(Object.assign({canvas,antialias:true,alpha:true,powerPreference:'high-performance'},opts&&opts.context?{context:opts.context}:{}));
- renderer.setPixelRatio(Math.min((typeof devicePixelRatio!=='undefined'?devicePixelRatio:1),3));
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
- renderer.setClearColor(0x000000,0);
- const scene=new THREE.Scene();
- try{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),.04).texture;pm.dispose()}catch(e){}
- scene.add(new THREE.HemisphereLight(0xffffff,0x3a5a60,1.25));if(opts&&opts.gemLight){const k2=new THREE.DirectionalLight(0xffffff,1.4);k2.position.set(-6,7,9);scene.add(k2)}
- const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(-4,8,10);scene.add(key);const fill=new THREE.DirectionalLight(0xbfe9ff,.55);fill.position.set(6,-3,6);scene.add(fill);
- const ortho=!!(opts&&opts.ortho),camera=ortho?new THREE.OrthographicCamera(-1,1,1,-1,.1,500):new THREE.PerspectiveCamera(30,1,.1,500);
- const tw=[],tick=new Set();let raf=0,w=1,h=1;
- function frame(){raf=0;const t=now();let busy=false;
-  for(let i=tw.length-1;i>=0;i--){const a=tw[i];const p=(t-a.t0)/a.dur;if(p<0){busy=true;continue}const q=Math.min(1,p);a.fn(a.ease(q),q);if(q>=1){tw.splice(i,1);a.res()}else busy=true}
-  for(const f of tick)if(f(t))busy=true;
-  renderer.render(scene,camera);if(busy)raf=requestAnimationFrame(frame)}
- const C={renderer,scene,camera,
+/* ---------- Pour, drawn flat in the poster's style ----------
+   The tubes keep the exact places, touch areas, moves and timings of the earlier three.js view (view3d.js); only the drawing is new.
+   Units: one tube is 1 wide. y points up, z only shifts things down the screen a little, as the old tilted camera did. */
+/* the outline of a round tube in space, for one camera a little above it. Shared by the game and the home poster */
+function QHTube(ctx,dims){
+ let G=null,HIN=1,RIN=.45,RL=.44;const S0=()=>-(HIN-RIN);// the current tube: a tilt, sa/ca camera, d axis, n across, all already projected
+ const set=(a,al)=>{const sa=Math.sin(al),ca=Math.cos(.3),sn=Math.sin(a),cs=Math.cos(a);G={a,sa,ca,sn,cs,f0:Math.atan2(-sn*sa,ca),dv:cs*sa,n:[cs,-sn*ca],d:[-sn,-cs*ca]};const z=dims();HIN=z.HIN;RIN=z.RIN;RL=z.RL;return G};
+ const at3=(s,q,f)=>{const c=Math.cos(f)*q,z=Math.sin(f)*q;return[G.d[0]*s+G.n[0]*c,G.d[1]*s+G.n[1]*c+G.sa*z]};// point on the tube: s along it, q from the axis, f around (0 right, PI/2 front)
+ const arcP=(s,q,f0,f1,n=22)=>{const o=[];for(let i=0;i<=n;i++)o.push(at3(typeof s==='function'?s(f0+(f1-f0)*i/n):s,q,f0+(f1-f0)*i/n));return o};
+ const poly=(P,open)=>{P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));if(!open)ctx.closePath()};
+ const ring=(s,q)=>{ctx.beginPath();poly(arcP(s,q,0,Math.PI*2,40))};
+ // outline of the tube's body at radius q, closed over the mouth
+ function body(q,s1=0,open){const f0=G.f0,A=at3(s1,q,f0),B=at3(s1,q,f0+Math.PI),c=at3(S0(),0,0),a1=at3(S0(),q,f0),b1=at3(S0(),q,f0+Math.PI),ta=Math.atan2(a1[1]-c[1],a1[0]-c[0]),tb=Math.atan2(b1[1]-c[1],b1[0]-c[0]);
+  const up=[f0+Math.PI*1.5,f0+Math.PI*.5].map(f=>{const p=at3(s1,q,f),o=at3(s1,0,0);return(p[0]-o[0])*G.d[0]+(p[1]-o[1])*G.d[1]}),dir=up[0]>=up[1]?1:-1;
+  ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(a1[0],a1[1]);ctx.arc(c[0],c[1],q,ta,tb,false);ctx.lineTo(B[0],B[1]);if(open)return;
+  const e=arcP(s1,q,f0+Math.PI,f0+(dir>0?Math.PI*2:0));e.forEach(p=>ctx.lineTo(p[0],p[1]));ctx.closePath()}
+ // where a level plane at height Y meets the inside of the glass: front and back edge
+ function plane(Y,sl=0){const q=RL,s0=S0(),X=HIN+1,n=60,zz=u=>{const y=Y+sl*u,r=u*G.cs+y*G.sn,s=-u*G.sn+y*G.cs;if(s>.02)return-1;return q*q-r*r-(s<s0?(s-s0)**2:0)};
+  let a=null,b=null;const st=2*X/160;for(let i=0;i<=160;i++){const u=-X+i*st;if(zz(u)>=0){if(a==null)a=u;b=u}}if(a==null)return{f:[],b:[]};
+  const edge=(u,d)=>{let lo=0,hi=st;for(let i=0;i<16;i++){const m=(lo+hi)/2;zz(u+d*m)>=0?lo=m:hi=m}return u+d*lo};a=edge(a,-1);b=edge(b,1);
+  const f=[],k2=[];for(let i=0;i<=n;i++){const u=(a+b)/2-(b-a)/2*Math.cos(i/n*Math.PI),z=Math.sqrt(Math.max(0,zz(u)))*G.sa,y=-(Y+sl*u)*G.ca;f.push([u,y+z]);k2.push([u,y-z])}return{f,b:k2}}
+ // light across a round thing, from the left: a gradient between its two edges
+ const across=(q,stops)=>{const A=at3(0,q,Math.PI),B=at3(0,q,0),g=ctx.createLinearGradient(A[0],A[1],B[0],B[1]);stops.forEach(([o,c])=>g.addColorStop(o,c));return g};
+ function under(P){const L=P[0],E=P[P.length-1];ctx.beginPath();ctx.moveTo(-9,L[1]);P.forEach(p=>ctx.lineTo(p[0],p[1]));ctx.lineTo(9,E[1]);ctx.lineTo(9,9);ctx.lineTo(-9,9);ctx.closePath()}
+ // the side of a short cylinder that faces you, between two rings
+ const band=(s1,q1,s2,q2)=>{const a=G.f0,b=G.f0+Math.PI;ctx.beginPath();poly(arcP(s1,q1,a,b).concat(arcP(s2,q2,b,a)))};
+ return{set,at3,arcP,poly,ring,body,plane,band,across,under}}
+function QHPour2D(canvas){
+ const now=()=>performance.now(),ctx=canvas.getContext('2d');
+ const EASE={lin:t=>t,out:t=>1-(1-t)**3,inOut:t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,back:t=>{const c=1.6;return 1+(c+1)*(t-1)**3+c*(t-1)**2},in:t=>t*t*t};
+ const TILT=.3,CA=Math.cos(TILT),SA=Math.sin(TILT);
+ let w=1,h=1,dpr=1,cx=0,cy=0,k=10,raf=0;const tw=[];
+ const v3=(x,y,z)=>({x,y,z:z||0}),mixv=(a,b,t)=>v3(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);
+ const C={
   render(){if(!raf)raf=requestAnimationFrame(frame)},
-  renderNow(){frame()},
-  tween(dur,fn,ease,delay){return new Promise(res=>{tw.push({t0:now()+(delay||0),dur:Math.max(1,dur),fn,ease:EASE[ease||'out']||ease,res});C.render()})},
-  tick,size(){return{w,h}},
-  resize(W,H){w=Math.max(1,W);h=Math.max(1,H);renderer.setSize(w,h,false);if(!ortho){camera.aspect=w/h;camera.updateProjectionMatrix()}C.render()},
-  fit(b,tilt,margin){if(ortho){const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,a=tilt,hw=(b.x1-b.x0)/2+margin,hh=((b.y1-b.y0)/2)*Math.cos(a)+margin+.6*Math.sin(a),asp=w/h;let W2=hw,H2=hh;if(W2/H2>asp)H2=W2/asp;else W2=H2*asp;
-   camera.left=-W2;camera.right=W2;camera.top=H2;camera.bottom=-H2;camera.position.set(cx,cy+Math.sin(a)*60,Math.cos(a)*60);camera.lookAt(cx,cy,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();C.render();return}
-   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,hw=(b.x1-b.x0)/2+margin,hh=(b.y1-b.y0)/2+margin,f=Math.tan(camera.fov*Math.PI/360);
-   const d=Math.max(hh/f,hw/(f*camera.aspect))*1.02/Math.cos(tilt*.6);const a=tilt;camera.position.set(cx,cy+Math.sin(a)*d,Math.cos(a)*d+(b.z||0));camera.lookAt(cx,cy,b.z||0);camera.updateMatrixWorld();C.render()},
-  toScreen(v){const p=v.clone().project(camera);return{x:(p.x+1)/2*w,y:(1-p.y)/2*h}},
-  ray(x,y){const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2(x/w*2-1,-(y/h)*2+1),camera);return r}
- };
- return C}
-function radialTex(inner,outer){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,inner);gr.addColorStop(1,outer);g.fillStyle=gr;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
-function textTex(txt,bg,fg){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.beginPath();g.arc(64,64,54,0,Math.PI*2);g.fill();g.lineWidth=8;g.strokeStyle='rgba(255,255,255,.9)';g.stroke()}
- g.fillStyle=fg;g.font='800 76px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,64,68);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+  tween(dur,fn,ease,delay){return new Promise(res=>{tw.push({t0:now()+(delay||0),dur:Math.max(1,dur),fn,ease:EASE[ease||'out'],res});C.render()})},
+  size(){return{w,h}},
+  resize(W,H){w=Math.max(1,W);h=Math.max(1,H);dpr=Math.min(3,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);C.render()},
+  fit(b,m){cx=(b.x0+b.x1)/2;cy=(b.y0+b.y1)/2;const hw=(b.x1-b.x0)/2+m,hh=((b.y1-b.y0)/2)*CA+m+.6*SA,asp=w/h;let W2=hw,H2=hh;if(W2/H2>asp)H2=W2/asp;else W2=H2*asp;k=w/(2*W2);C.render()},
+  toScreen(p){return{x:(p.x-cx)*k+w/2,y:h/2-((p.y-cy)*CA-(p.z||0)*SA)*k}}};
+ function frame(){raf=0;const t=now();let busy=false;
+  for(let i=tw.length-1;i>=0;i--){const a=tw[i],p=(t-a.t0)/a.dur;if(p<0){busy=true;continue}const q=Math.min(1,p);a.fn(a.ease(q),q);if(q>=1){tw.splice(i,1);a.res()}else busy=true}
+  if(tick(t))busy=true;draw(t);if(busy)raf=requestAnimationFrame(frame)}
+ const R=.5,RIN=.45,U=.52,HEAD=.38,RL=RIN-.012;let CAPV=4,HIN=CAPV*U+HEAD,T=[],fx=[],vol=null,layout='rows';
+ // where the liquid stands in a tilted tube: areas measured on points spread over the inside of the tube
+ function buildVol(){HIN=CAPV*U+HEAD;const pr=rng(77),px=[],py=[];while(px.length<900){const x=(pr()*2-1)*RL,y=-HIN+pr()*HIN,by=-HIN+RIN;if(y<by&&x*x+(y-by)**2>RIN*RIN)continue;px.push(x);py.push(y)}vol={px,py,hs:py.map(y=>y+HIN).sort((a,b)=>a-b)}}
+ const cnt=x=>{const a=vol.hs;let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m}return lo};
+ function makeTube(){return{slot:{position:v3(0,0),visible:true},g:{position:v3(0,0),rotation:{z:0},scale:{x:1,y:1}},shd:1,front:0,corkOn:false,corkY:-.06,wob:0,cols:Array(CAPV).fill(null),hid:Array(CAPV).fill(false),rev:[],thaw:0,L:0,target:0,lift:0,liftT:0,done:false,locked:0,flying:false,driven:false,hint:0,gone:false}}
+ // the level animation, the lift and the hint sway, one step per frame as before
+ function tick(t){let busy=false;for(const a of T){if(a.flying||a.driven||a.wob){if(a.wob){a.wob*=.93;if(a.wob<.004)a.wob=0}busy=true}
+  if(!a.driven&&Math.abs(a.L-a.target)>.001){const sp=.045*Math.max(1,Math.abs(a.L-a.target));a.L+=Math.sign(a.target-a.L)*Math.min(Math.abs(a.target-a.L),sp);busy=true}
+  const want=a.liftT;if(!a.flying&&Math.abs(a.lift-want)>.001){a.lift+=(want-a.lift)*.28;if(Math.abs(a.lift-want)<.003)a.lift=want;a.g.position.y=a.lift;busy=true}
+  if(a.hint){const s=Math.sin(t/160)*.5+.5;if(!a.flying)a.g.position.y=a.lift+s*.22;busy=true}}return busy}
 
-/* ================= Pour ================= */
-function pourView(canvas,o){
- const C=core(canvas,Object.assign({ortho:true},o||{})),{scene,camera}=C;
- const R=.5,RIN=.45,U=.52,HEAD=.38;let CAPV=4,HIN=CAPV*U+HEAD;
- const geo={},matCache=new Map();
- function liquidMat(hex){if(!matCache.has(hex))matCache.set(hex,new THREE.MeshStandardMaterial({color:new THREE.Color(hex),emissive:new THREE.Color(hex).multiplyScalar(.6),roughness:.95,metalness:0,envMapIntensity:.05}));return matCache.get(hex)}
- const MAXB=6;
- function makeLiquidMat(){const u={uHid:{value:new Float32Array(MAXB)},uTh:{value:new Float32Array(MAXB)},uCol:{value:Array.from({length:MAXB},()=>new THREE.Color())},uN:{value:0},uTop:{value:-99},uCx:{value:0},uSlope:{value:0}};
-  const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5,metalness:0,envMapIntensity:.22,side:THREE.DoubleSide});
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
-   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
-   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform float uTh['+MAXB+'];uniform float uHid['+MAXB+'];uniform vec3 uCol['+MAXB+'];uniform int uN;uniform float uTop;uniform float uCx;uniform float uSlope;')
-    .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, opacity );\n float yy=vWp.y-uSlope*(vWp.x-uCx);float aw=max(fwidth(yy),1e-4);float cut=1.0-smoothstep(uTop-aw,uTop+aw,yy);if(cut<=0.0||uN==0)discard;vec3 lc=uCol[0];float hd=uHid[0];\n for(int i=1;i<'+MAXB+';i++){if(i<uN){float tt=smoothstep(uTh[i-1]-aw,uTh[i-1]+aw,yy);lc=mix(lc,uCol[i],tt);hd=mix(hd,uHid[i],tt);}}\n {float st=0.5+0.5*sin((vWp.x+vWp.y)*31.4159);lc=mix(lc,mix(vec3(.12,.13,.17),vec3(.16,.17,.22),st),hd);}\n vec3 tc=uCol[0];float thd=uHid[0];for(int i=1;i<'+MAXB+';i++){if(i<uN){tc=uCol[i];thd=uHid[i];}}tc=mix(tc,vec3(.15,.16,.20),thd);\n diffuseColor.rgb=gl_FrontFacing?lc:mix(tc,vec3(1.0),.12);').replace('#include <tonemapping_fragment>',`
- {vec3 col;
-  if(gl_FrontFacing){
-   float e=clamp(abs(normal.x),0.0,1.0);
-   col=lc*(0.58+0.42*(1.0-e*e));
-   float lightLiq=step(0.8,min(lc.r,min(lc.g,lc.b)));col*=mix(1.0,0.86,e*e*lightLiq);
-   float band=exp(-pow((normal.x+0.40)/0.32,2.0));
-   col+=band*0.15*(1.0-hd*0.75)*(vec3(1.0)-col);
-   col+=smoothstep(0.82,1.0,e)*0.10*(vec3(1.0)-col);
-   float dmin=1.0;for(int i=0;i<${MAXB-1};i++){if(i<uN-1&&!(uHid[i]>.5&&uHid[i+1]>.5)&&(any(notEqual(uCol[i],uCol[i+1]))||uHid[i]!=uHid[i+1]))dmin=min(dmin,abs(yy-uTh[i]));}
-   col*=1.0-0.30*(1.0-smoothstep(0.0,0.035,dmin));
-   float dt=uTop-yy;col=mix(col,col*0.9,1.0-smoothstep(0.0,0.05,dt));
-  }else{
-   float dd=uTop-yy;
-   col=min(tc*1.22+vec3(0.05),vec3(1.0));
-   col*=1.0-clamp(dd*0.35,0.0,0.18);
-   col=mix(col,vec3(1.0),(1.0-smoothstep(0.012,0.05,dd))*0.75);
-   float sx=vWp.x-uCx;col+=exp(-pow((sx+0.12)/0.08,2.0))*exp(-pow((dd-0.10)/0.06,2.0))*0.35;
-  }
-  gl_FragColor.rgb=col;gl_FragColor.a=cut;}
- #include <tonemapping_fragment>`);};
-  m.alphaToCoverage=true;m.customProgramCacheKey=()=>'qh-liquid';m.userData.u=u;return m}
- const hidMat=new THREE.MeshPhysicalMaterial({color:0x1a2026,roughness:.35,clearcoat:.5,envMapIntensity:.6});
- const glassBack=glassMat(true);
- const glassFront=glassMat(false);
- const rimMat=(()=>{const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,depthWrite:false});
-  // clear glass lip: almost invisible where it faces you, bright only along its edges and where the light catches it
-  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>','vec3 nn=normalize(normal);vec3 Lr=normalize(vec3(-0.5,0.62,0.6));float spc=pow(max(dot(nn,normalize(Lr+vec3(0,0,1))),0.0),70.0);float fr=pow(1.0-abs(nn.z),2.4);gl_FragColor=vec4(mix(vec3(0.78,0.95,0.97),vec3(1.0),spc),clamp(0.06+0.55*fr+0.9*spc,0.0,0.92));\n#include <tonemapping_fragment>')};
-  m.customProgramCacheKey=()=>'qh-rim-glass';return m})();
- // glass sheen: a soft band that fades across its width and toward both ends, instead of a hard stripe
- const sheenMat=(op)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{op:{value:op}},
-  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform float op;varying vec2 vUv;void main(){float x=(vUv.x-.5)*2.0;float a=exp(-x*x*2.6)*smoothstep(0.08,0.45,vUv.y)*(1.0-smoothstep(0.6,0.97,vUv.y));gl_FragColor=vec4(1.0,1.0,1.0,a*op);}'});
- const streakMat=sheenMat(.30),streakMat2=sheenMat(.10);
- const corkMat=qhMat({key:'cork',gloss:12,spec:.12,rim:.15,base:{color:0xe3bf8c}});
- const iceMat=qhMat({key:'ice',gloss:40,spec:.55,rim:.6,base:{color:0xd8f1ff,transparent:true,opacity:.42,depthWrite:false}});
- const shadowMat=new THREE.MeshBasicMaterial({map:radialTex('rgba(0,0,0,.55)','rgba(0,0,0,0)'),transparent:true,depthWrite:false});
- const qTex=textTex('?',null,'rgba(175,205,235,.9)'),qMat=new THREE.MeshBasicMaterial({map:qTex,transparent:true,depthWrite:false});
- const numTex=new Map();function numMat(n){if(!numTex.has(n))numTex.set(n,new THREE.SpriteMaterial({map:iceTag(n),depthTest:false}));return numTex.get(n)}
- // frozen tag: an ice-blue pill with a snowflake and the number of tubes still to finish
- function iceTag(n){const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');g.fillStyle='rgba(222,244,255,.96)';g.beginPath();if(typeof g.roundRect==='function')g.roundRect(14,22,228,84,42);else{g.arc(56,64,42,Math.PI/2,Math.PI*1.5);g.arc(200,64,42,-Math.PI/2,Math.PI/2)}g.fill();g.lineWidth=6;g.strokeStyle='#7cc4ea';g.stroke();g.fillStyle='#1f6c9c';g.font='800 64px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('\u2744 '+n,128,68);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
- function buildGeo(){HIN=CAPV*U+HEAD;Object.values(geo).forEach(g=>g&&g.dispose&&g.dispose());
-  const bot=-HIN+RIN,out=[];out.push(new THREE.Vector2(0,bot-R));for(let i=1;i<=12;i++){const a=i/12*Math.PI/2;out.push(new THREE.Vector2(Math.sin(a)*R,bot-Math.cos(a)*R))}out.push(new THREE.Vector2(R,.02));
-  geo.glass=new THREE.LatheGeometry(out,72);
-  geo.rim=new THREE.TorusGeometry(R+.01,.028,18,64);geo.rim.rotateX(Math.PI/2);
-  geo.streak=new THREE.PlaneGeometry(R*.5,HIN*.8);geo.streak2=new THREE.PlaneGeometry(R*.22,HIN*.7);
-  geo.cork=new THREE.CylinderGeometry(RIN*.98,RIN*.86,.46,28);
-  geo.ice=new THREE.CylinderGeometry(R+.05,R+.05,HIN+R*.55,28,1,false);
-  geo.shadow=new THREE.PlaneGeometry(R*3.6,.5);
-  geo.q=new THREE.PlaneGeometry(.42,.42);
-  const rl=RIN-.012,ip=[new THREE.Vector2(0,-HIN)];for(let i=1;i<=14;i++){const a=i/14*Math.PI/2;ip.push(new THREE.Vector2(Math.sin(a)*rl,-HIN+RIN-Math.cos(a)*RIN))}ip.push(new THREE.Vector2(rl,-.02));
-  geo.inner=new THREE.LatheGeometry(ip,72);
-  // volume samples (local x,y) for keeping the liquid level with gravity while a tube tilts
-  const pr=rng(77),px=[],py=[];while(px.length<1600){const x=(pr()*2-1)*rl,z=(pr()*2-1)*rl,y=-HIN+pr()*HIN;if(x*x+z*z>rl*rl)continue;const by=-HIN+RIN;if(y<by&&x*x+z*z+(y-by)**2>RIN*RIN)continue;px.push(x);py.push(y)}
-  geo.px=Float32Array.from(px);geo.py=Float32Array.from(py);geo.hs=Float32Array.from(py.map(y=>y+HIN)).sort();geo.ys=new Float32Array(px.length);
-}
- let T=[];const root=new THREE.Group();scene.add(root);
- const fx=new THREE.Group();scene.add(fx);
- function makeTube(){const slot=new THREE.Group(),g=new THREE.Group();slot.add(g);
-  const sh=new THREE.Mesh(geo.shadow,shadowMat);sh.position.set(0,-HIN+RIN-R-.08,-.3);sh.rotation.x=-.2;slot.add(sh);
-  const back=new THREE.Mesh(geo.glass,glassBack);back.renderOrder=1;g.add(back);
-  const lm=makeLiquidMat(),liq=new THREE.Mesh(geo.inner,lm);liq.renderOrder=2;g.add(liq);
-  const qs=Array.from({length:CAPV},(u,k)=>{const q=new THREE.Mesh(geo.q,qMat);q.position.set(0,-HIN+k*U+U*.5+(k===0?.06:0),RIN+.02);q.visible=false;q.renderOrder=3;g.add(q);return q});
-  const front=new THREE.Mesh(geo.glass,glassFront);front.renderOrder=4;g.add(front);
-  const rim=new THREE.Mesh(geo.rim,rimMat);rim.position.y=.02;rim.renderOrder=5;g.add(rim);
-  const st=new THREE.Mesh(geo.streak,streakMat);st.position.set(-R*.46,-HIN*.5,R*.88);st.rotation.y=-.48;st.renderOrder=5;g.add(st);
-  const st2=new THREE.Mesh(geo.streak2,streakMat2);st2.position.set(R*.58,-HIN*.48,R*.8);st2.rotation.y=.62;st2.renderOrder=5;g.add(st2);
-  const cork=new THREE.Mesh(geo.cork,corkMat);cork.position.y=-.06;cork.visible=false;cork.renderOrder=6;g.add(cork);
-  const ice=new THREE.Mesh(geo.glass,iceMat);ice.scale.set(1.12,1.02,1.12);ice.position.y=.01;ice.visible=false;ice.renderOrder=7;g.add(ice);
-  const num=new THREE.Sprite(numMat(1));num.scale.set(1.0,.5,1);num.position.set(0,-HIN*.42,R+.25);num.visible=false;num.renderOrder=8;g.add(num);
-  root.add(slot);
-  return{slot,g,liq,lm,qs,cork,wob:0,wobT:0,ice,num,cols:Array(CAPV).fill(null),hid:Array(CAPV).fill(false),L:0,target:0,lift:0,liftT:0,done:false,locked:false,flying:false,hint:0}}
- const cnt=x=>{const a=geo.hs;let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m}return lo};
- function applyUnits(t){const u=t.lm.userData.u,n=Math.min(MAXB,Math.max(t.L>.001?1:0,Math.ceil(t.L-(Math.abs(t.g.rotation.z)>.05?.12:.08))));u.uN.value=Math.max(0,n);
-  const ox=t.slot.position.x+t.g.position.x,oy=t.slot.position.y+t.g.position.y,a=t.g.rotation.z;u.uCx.value=ox;
-  const inv=Math.cos(a)<0;// tipped past level: the top layer now sits lowest, at the mouth
-  for(let k=0;k<n;k++){const j=inv?n-1-k:k;u.uCol.value[k].set(t.cols[j]||'#000');u.uHid.value[k]=t.hid[j]?1:0}
-  if(Math.abs(a)<1e-3){for(let k=0;k<n;k++)u.uTh.value[k]=oy-HIN+(k+1)*U;u.uTop.value=oy-HIN+Math.max(0,t.L)*U}
-  else{const N=geo.px.length,ys=geo.ys,sa=Math.sin(a),ca=Math.cos(a);for(let i=0;i<N;i++)ys[i]=geo.px[i]*sa+geo.py[i]*ca;ys.sort();
-   const at=x=>ys[Math.max(0,Math.min(N-1,cnt(x)-1))];for(let k=0;k<n;k++)u.uTh.value[k]=oy+at((inv?Math.max(0,t.L)-(n-1-k):k+1)*U);u.uTop.value=t.L<=.002?-99:oy+at(Math.max(0,t.L)*U)}
-  u.uSlope.value=t.wob?Math.sin(now()/45)*t.wob:0;
-  const still=Math.abs(a)<1e-3&&!t.flying;for(let k=0;k<CAPV;k++)t.qs[k].visible=still&&t.hid[k]&&t.cols[k]!=null&&t.L>=k+.95}
- // level animation ticker
- C.tick.add(()=>{let busy=false;for(const t of T){if(t.flying||t.driven||t.wob){if(t.wob){t.wob*=.93;if(t.wob<.004)t.wob=0}applyUnits(t);busy=true}
-  if(!t.driven&&Math.abs(t.L-t.target)>.001){const sp=.045*Math.max(1,Math.abs(t.L-t.target));t.L+=Math.sign(t.target-t.L)*Math.min(Math.abs(t.target-t.L),sp);applyUnits(t);busy=true}
-  const want=t.liftT;if(!t.flying&&Math.abs(t.lift-want)>.001){t.lift+=(want-t.lift)*.28;if(Math.abs(t.lift-want)<.003)t.lift=want;t.g.position.y=t.lift;applyUnits(t);busy=true}
-  if(t.hint){const s=Math.sin(now()/160)*.5+.5;if(!t.flying){t.g.position.y=t.lift+s*.22;applyUnits(t)}busy=true}}return busy});
- let layout=null;
- const V={C,get _T(){return T},
-  build(st){CAPV=st.cap;buildGeo();while(root.children.length)root.remove(root.children[0]);T=st.tubes.map(()=>makeTube());V.layout(st);
-   st.tubes.forEach((_,i)=>V.sync(i,st,true));C.render()},
+ // ---- drawing ----
+ // Real glass tubes seen by one camera, a little above the board. Every round edge (rim, liquid surface, each layer, the
+ // bottom, cork, snow) is the true outline of a circle in space, so they all agree at any tilt. Lower rows are seen from
+ // slightly higher, as they would be in front of you.
+ const HID='#2b4858',HID_TOP='#3a5b6d',S0=()=>-(HIN-RIN),LIP=.1,RO=R+.055;
+ const E=QHTube(ctx,()=>({HIN,RIN,RL})),{at3,arcP,poly,ring,body,plane,band,across,under}=E;let G=null;
+ const setG=(a,yScr)=>{G=E.set(a,.215+.17*Math.max(0,Math.min(1,yScr/h)))};
+ function levels(t){const a=t.g.rotation.z,n=Math.min(6,Math.max(t.L>.001?1:0,Math.ceil(t.L-(Math.abs(a)>.05?.12:.08)))),inv=Math.cos(a)<0,out=[];if(n<=0||t.L<=.002)return{out,top:-99,n:0};
+  let top;const th=[];
+  if(Math.abs(a)<1e-3){for(let q=0;q<n;q++)th.push(-HIN+(q+1)*U);top=-HIN+Math.max(0,t.L)*U}
+  else{const N=vol.px.length,ys=new Float32Array(N),sa=Math.sin(a),ca=Math.cos(a);for(let i=0;i<N;i++)ys[i]=vol.px[i]*sa+vol.py[i]*ca;ys.sort();const at=x=>ys[Math.max(0,Math.min(N-1,cnt(x)-1))];
+   for(let q=0;q<n;q++)th.push(at((inv?Math.max(0,t.L)-(n-1-q):q+1)*U));top=at(Math.max(0,t.L)*U)}
+  for(let q=0;q<n;q++){const j=inv?n-1-q:q;out.push({c:t.cols[j]||QS.INK,hid:t.hid[j],rv:t.rev[j]?Math.max(0,1-(now()-t.rev[j])/280):0,y0:q?th[q-1]:-9,y1:q===n-1?top:Math.min(top,th[q])})}
+  return{out,top,n}}
+ const hidTone={face:HID,top:HID_TOP};
+ function place(t){const p=C.toScreen(v3(t.slot.position.x+t.g.position.x,t.slot.position.y+t.g.position.y,t.g.position.z));setG(t.g.rotation.z,p.y);ctx.translate(p.x,p.y);ctx.scale(k*t.g.scale.x,k*t.g.scale.y)}
+ function drawShadow(t){if(!t.slot.visible||t.shd<=.12)return;const p=C.toScreen(v3(t.slot.position.x,t.slot.position.y-HIN+RIN-R));setG(0,p.y-HIN*k);const q=t.shd*(1-Math.max(0,Math.min(.3,t.g.position.y*.35))),a=t.gone?Math.max(0,(t.g.scale.x-.45)/.55):1;ctx.save();ctx.globalAlpha=.6*a;ctx.fillStyle='#07161e';ctx.beginPath();ctx.ellipse(p.x+.07*k,p.y-.03*k,R*.92*k*q,R*.92*G.sa*k*q,0,0,7);ctx.fill();ctx.restore()}
+ // the light comes from above: when a tube tips to the left its other side is the upper one, and the light moves over to it
+ const upper=()=>{const q=Math.max(0,Math.min(1,(G.sn-.1)/.6));return q*q*(3-2*q)};
+ function drawLiquid(t){const lv=levels(t);
+  if(G.dv<0){ring(-LIP,RO);ctx.fillStyle=t.liftT>0||t.flying?'#bfae8c':'#9dbcc2';ctx.fill()}
+  body(RL);ctx.save();ctx.clip();
+  ctx.fillStyle='rgba(214,240,244,.075)';ctx.fillRect(-9,-9,18,18);
+  if(lv.n){const sl=t.wob?Math.sin(now()/45)*t.wob:0,mark=1-Math.max(0,Math.min(1,(Math.abs(G.a)-.16)/.4));let top=null;
+   for(let q=lv.n-1;q>=0;q--){const b=lv.out[q],up=lv.out[q+1];if(b.y1<=b.y0)continue;const e=plane(b.y1,q===lv.n-1?sl:0);if(!top)top={e,b};
+    if(e.f.length){under(e.f);ctx.fillStyle=b.hid?HID:b.c;ctx.fill();if(b.rv){ctx.save();ctx.globalAlpha*=b.rv;ctx.fillStyle=HID;ctx.fill();ctx.restore()}
+     if(up&&b.hid&&up.hid){ctx.beginPath();poly(e.f,true);ctx.strokeStyle='rgba(200,226,232,.13)';ctx.lineWidth=.022;ctx.stroke()}}
+    else if(q===lv.n-1){ctx.fillStyle=b.hid?HID:b.c;ctx.fillRect(-9,-b.y1*G.ca,18,18)}}
+   // the round of the glass and liquid: lighter left of the middle, turning away to the right
+   if(top&&top.e.f.length){ctx.save();under(top.e.f);ctx.clip();{const u=upper(),m=.32+.36*u,d0=.20+.16*u,d1=.36-.16*u;ctx.fillStyle=across(RL,[[0,`rgba(11,31,41,${d0})`],[m-.18,'rgba(255,243,223,.03)'],[m,'rgba(255,243,223,.17)'],[m+.2,'rgba(11,31,41,.02)'],[1,`rgba(11,31,41,${d1})`]])}ctx.fillRect(-9,-9,18,18);ctx.restore();
+    // the surface: the same circle, seen from above
+    const tt=top.b.hid?hidTone:QS.tones(top.b.c);ctx.beginPath();poly(top.e.f.concat(top.e.b.slice().reverse()));ctx.fillStyle=tt.top;ctx.fill()}
+   if(mark>.02)for(let q=0;q<CAPV;q++)if(t.hid[q]&&t.cols[q]!=null&&t.L>=q+.95&&!(t.locked&&Math.abs(HIN-(q+.5)*U-HIN*.72)<.40)){ctx.save();ctx.globalAlpha*=mark;ctx.translate(...at3(-(HIN-(q*U+U*.5)),RL*(q?1:.55),Math.PI/2));ctx.rotate(-G.a);ctx.fillStyle='rgba(255,243,223,.55)';ctx.textAlign='center';ctx.textBaseline='middle';fillSmall('?',0,.01,.28);ctx.restore()}}
+  ctx.restore()}
+ // browsers round tiny font sizes, so text is set large and scaled down
+ function fillSmall(s,x,y,size){ctx.save();ctx.translate(x,y);ctx.scale(size/40,size/40);ctx.font='800 40px Figtree, system-ui, sans-serif';ctx.fillText(s,0,0);ctx.restore()}
+ function drawGlass(t){ctx.lineJoin='round';ctx.lineCap='round';
+  const on=t.liftT>0||t.flying;body(R,-LIP-(G.dv<0?.03:0),true);ctx.strokeStyle=on?'rgba(255,243,223,.9)':t.locked?'rgba(214,238,241,.22)':'rgba(214,238,241,.62)';ctx.lineWidth=.034;ctx.lineCap='butt';ctx.stroke();
+  // one soft reflection that follows the glass, no sparkle
+  {const u=upper(),s0=-.42,s1=S0()+.05;for(const[f0,f1,o]of[[Math.PI*.80,Math.PI*.70,1-u],[Math.PI*.30,Math.PI*.20,u]])if(o>.02){ctx.beginPath();poly(arcP(s0,RL,f0,f1,6).concat(arcP(s1,RL,f1,f0,6)));ctx.fillStyle=`rgba(255,255,255,${.17*o})`;ctx.fill()}}
+  // rim: a ring of glass with a top and a side
+  band(0,RO,-LIP,RO);ctx.fillStyle=across(RO,on?[[0,'#d9c9ab'],[.3,'#f3e3c8'],[1,'#b09a78']]:[[0,'#a9c9ce'],[.3,'#d3e8ea'],[.6,'#a5c4ca'],[1,'#6f929b']]);ctx.fill();
+  if(G.dv>0){ctx.beginPath();poly(arcP(0,RO,0,Math.PI*2,40));poly(arcP(0,RIN,Math.PI*2,0,40));ctx.fillStyle=on?QS.CREAM:across(RO,[[0,'#eefafa'],[1,'#bdd6da']]);ctx.fill('evenodd')}}
+ function drawCork(y){const q=RIN*.97,q2=RIN*.86,top=y+.26,bot=y-.2;band(top,q,bot,q2);ctx.fillStyle=across(q,[[0,'#b9794a'],[.3,'#d79c69'],[.6,'#c98a58'],[1,'#94592f']]);ctx.fill();ring(top,q);ctx.fillStyle='#ecbf90';ctx.fill()}
+ function drawIce(n){const r=R*1.13;body(r,-.02);ctx.fillStyle='rgba(190,226,236,.09)';ctx.fill();
+  body(r,-.02);ctx.save();ctx.clip();ctx.fillStyle=across(r,[[0,'rgba(235,248,252,.5)'],[.16,'rgba(235,248,252,.08)'],[.8,'rgba(235,248,252,.03)'],[1,'rgba(235,248,252,.36)']]);ctx.fillRect(-9,-9,18,18);ctx.restore();
+  body(r,-.02,true);ctx.strokeStyle='rgba(214,236,243,.7)';ctx.lineWidth=.034;ctx.stroke();
+  // a cap of snow on the mouth; its lower edge runs down the front of the tube in soft drips
+  const q=r+.03,dr=f=>{const u=f/Math.PI;let v=.1;for(const[c,w,l]of[[.82,.20,.24],[.53,.17,.12],[.24,.22,.19]]){const z=(u-c)/w;if(Math.abs(z)<1)v+=l*Math.cos(z*Math.PI/2)**2}return v};
+  ctx.beginPath();poly(arcP(.07,q,0,Math.PI,40).concat(arcP(f=>-dr(f),q,Math.PI,0,60)));ctx.fillStyle=across(q,[[0,'#d5e9f0'],[.35,'#e3f2f6'],[1,'#a9c9d6']]);ctx.fill();
+  ring(.07,q);ctx.fillStyle='#f3fafb';ctx.fill();
+  // tag: the poster's cream pill, with a snowflake and the number of tubes still to finish
+  if(!n)return;ctx.save();ctx.translate(0,HIN*.735);const pw=.86,ph=.37;ctx.fillStyle=QS.CREAM;QS.rr(ctx,-pw/2,-ph/2,pw,ph,ph/2);ctx.fill();ctx.strokeStyle='#2f6f93';ctx.lineWidth=.036;ctx.lineCap='round';ctx.beginPath();for(let i=0;i<3;i++){const a=i*Math.PI/3+Math.PI/2,c=Math.cos(a)*.115,s=Math.sin(a)*.115;ctx.moveTo(-.18-c,-s);ctx.lineTo(-.18+c,s)}ctx.stroke();
+  ctx.fillStyle=QS.INK;ctx.textAlign='center';ctx.textBaseline='middle';fillSmall(String(n),.15,.015,.28);ctx.restore()}
+ function drawTube(t){if(!t.slot.visible)return;ctx.save();if(t.gone)ctx.globalAlpha=Math.max(0,Math.min(1,(t.g.scale.x-.45)/.4));place(t);drawLiquid(t);
+  for(const f of fx)if(f.in===t){ctx.restore();ctx.save();f.draw(true);place(t)}
+  drawGlass(t);if(t.corkOn&&!t.stream){const q=Math.min(1,(now()-(t.strEnd||0))/260);drawCork(t.corkY+(1-q)*(1-q)*.9);// the front of the rim stands before the cork
+   if(t.corkY<.6){band(0,RO,-LIP,RO);ctx.fillStyle=across(RO,[[0,'#a9c9ce'],[.3,'#d3e8ea'],[.6,'#a5c4ca'],[1,'#6f929b']]);ctx.fill();ctx.beginPath();poly(arcP(0,RO,0,Math.PI,24).concat(arcP(0,RIN,Math.PI,0,24)));ctx.fillStyle=across(RO,[[0,'#eefafa'],[1,'#bdd6da']]);ctx.fill()}}if(t.locked)drawIce(t.locked);else if(t.thaw){const q=(now()-t.thaw)/520;if(q<1){ctx.save();ctx.globalAlpha*=1-q*q;ctx.translate(0,q*q*.12);drawIce(0);ctx.restore()}else t.thaw=0}ctx.restore()}
+ const rest=document.createElement('canvas');let restSig='',nextSig='';
+ const atRest=t=>!t.front&&!t.flying&&!t.driven&&!t.wob&&!t.hint&&!t.gone&&!t.stream&&!t.thaw&&Math.abs(t.L-t.target)<.001&&Math.abs(t.lift-t.liftT)<.001&&!t.g.rotation.z&&t.g.scale.x===1&&!t.g.position.x&&Math.abs(t.g.position.y-t.lift)<1e-6&&t.shd===1&&(!t.corkOn||(Math.abs(t.corkY+.06)<1e-6&&now()-(t.strEnd||0)>270))&&!t.rev.some(r=>r&&now()-r<290);
+ function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!vol)return;
+  // tubes at rest are kept as one picture and only drawn again when one of them changes, so a pour costs two tubes, not twenty
+  const still=T.map(atRest),sig=[w,h,dpr,k,cx,cy].join()+T.map((t,i)=>still[i]?[i,t.slot.visible,t.L,t.lift,t.liftT,t.locked,t.done,t.cols.join(),t.hid.join(),t.slot.position.x,t.slot.position.y].join('|'):'-').join(';');
+  if(sig===restSig){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(rest,0,0);ctx.setTransform(dpr,0,0,dpr,0,0)}
+  else{T.forEach((t,i)=>{if(still[i])drawShadow(t)});T.forEach((t,i)=>{if(still[i])drawTube(t)});if(sig===nextSig){if(rest.width!==canvas.width||rest.height!==canvas.height){rest.width=canvas.width;rest.height=canvas.height}const g=rest.getContext('2d');g.clearRect(0,0,rest.width,rest.height);g.drawImage(canvas,0,0);restSig=sig}nextSig=sig}
+  T.forEach((t,i)=>{if(!still[i])drawShadow(t)});T.forEach((t,i)=>{if(!still[i]&&!t.front)drawTube(t)});for(const f of fx)if('grow' in f)f.draw(false);// the stream leaves from behind the lip, so the rim stays whole
+  T.forEach(t=>{if(t.front)drawTube(t)});for(const f of fx)if(!f.in)f.draw(false)}
+
+ const V={C,get _T(){return T},_st:()=>({k,cx,cy}),
+  build(st){CAPV=st.cap;buildVol();T=st.tubes.map(()=>makeTube());fx.length=0;V.layout(st);st.tubes.forEach((_,i)=>V.sync(i,st,true));C.render()},
   layout(st){layout=st.layoutKind||'rows';const n=T.length,{w,h}=C.size(),aspect=w/h;let best=null;const tubeH=HIN+R+.3,gap=.24;
    for(let rows=1;rows<=5;rows++){const per=Math.ceil(n/rows);if(per>9)continue;const amp=layout==='rows'?0:.55;const W=per*(2*R)+(per-1)*gap,H=rows*tubeH+(rows-1)*(.55+amp)+amp+.6;const s=Math.min(aspect/W,1/H),score=s*(per<=6?1.12:1);if(!best||score>best.score)best={rows,per,s,W,H,amp,score}}// favour fewer tubes per row: wider tubes read better
-   const{per,amp}=best;let y0=0;const pos=[];
+   const{per,amp}=best,pos=[];
    for(let i=0;i<n;i++){const row=Math.floor(i/per),cnt=Math.min(per,n-row*per),j=i-row*per,u=cnt>1?(j-(cnt-1)/2)/((cnt-1)/2):0;let dy=0;
     if(layout==='arc')dy=amp*.6*(1-u*u);else if(layout==='valley'||layout==='wave')dy=-amp*.6*(1-u*u)+amp*.3;
     pos.push([(j-(cnt-1)/2)*(2*R+gap),-row*(tubeH+.55+amp)+dy])}
-   T.forEach((t,i)=>{t.slot.position.set(pos[i][0],pos[i][1],0);applyUnits(t)});
-   const ys=pos.map(p=>p[1]);V.bounds={x0:-best.W/2,x1:best.W/2,y0:Math.min(...ys)-HIN-R-.1,y1:Math.max(...ys)+.75,z:0};C.fit(V.bounds,.3,.3)},
+   T.forEach((t,i)=>{t.slot.position=v3(pos[i][0],pos[i][1])});
+   const ys=pos.map(p=>p[1]);V.bounds={x0:-best.W/2,x1:best.W/2,y0:Math.min(...ys)-HIN-R-.1,y1:Math.max(...ys)+.75};C.fit(V.bounds,.3)},
   resize(W,H,st){C.resize(W,H);if(st&&T.length)V.layout(st)},
   sync(i,st,fresh){const t=T[i];if(!t)return;const a=st.tubes[i],hd=st.hid[i]||[];
-   for(let k=0;k<CAPV;k++){if(k<a.length){t.cols[k]=st.pal[a[k]];t.hid[k]=!!hd[k]}}
-   t.target=a.length;if(fresh){t.L=a.length;for(let k=a.length;k<CAPV;k++)t.cols[k]=null}if(!t.driven)applyUnits(t);
-   const done=a.length===CAPV&&a.every(c=>c===a[0]);if(done!==t.done){t.done=done;t.cork.visible=done;if(done&&!fresh){t.cork.position.y=1.4;C.tween(520,e=>{t.cork.position.y=1.4+(-.06-1.4)*e},'back',120)}else t.cork.position.y=-.06}
-   if(done&&fresh){t.gone=true;t.slot.visible=false}else if(!done&&t.gone){t.gone=false;t.slot.visible=true;t.g.scale.set(1,1,1);t.g.traverse(m=>{if(m.material&&m.userData.op!=null)m.material.opacity=m.userData.op})}
-   const lk=st.lockLeft(i);t.locked=lk>0;t.ice.visible=t.locked;t.num.visible=t.locked;if(t.locked)t.num.material=numMat(lk);C.render()},
+   for(let q=0;q<CAPV;q++){if(q<a.length){t.cols[q]=st.pal[a[q]];if(t.hid[q]&&!hd[q]&&!fresh){t.rev[q]=now();C.tween(300,()=>{})}t.hid[q]=!!hd[q]}}
+   t.target=a.length;if(fresh){t.L=a.length;for(let q=a.length;q<CAPV;q++)t.cols[q]=null}
+   const done=a.length===CAPV&&a.every(c=>c===a[0]);if(done!==t.done){t.done=done;t.corkOn=done;if(done&&!fresh){t.corkY=1.4;C.tween(520,e=>{t.corkY=1.4+(-.06-1.4)*e},'back',120)}else t.corkY=-.06}
+   if(done&&fresh){t.gone=true;t.slot.visible=false}else if(!done&&t.gone){t.gone=false;t.slot.visible=true;t.g.scale={x:1,y:1}}
+   {const lk=Math.max(0,st.lockLeft(i));if(t.locked&&!lk&&!fresh){t.thaw=now();C.tween(540,()=>{})}t.locked=lk}C.render()},
   select(i,on){const t=T[i];if(!t)return;t.liftT=on?.42:0;C.render()},
   hint(list){T.forEach(t=>t.hint=0);list.forEach(i=>{if(T[i])T[i].hint=1});C.render()},
-  shake(i){const t=T[i];if(!t)return;const x0=t.slot.position.x;C.tween(380,(e,q)=>{t.g.position.x=Math.sin(q*Math.PI*5)*(1-q)*.12},'lin')},
-  pick(x,y){let best=-1,bd=1e9;T.forEach((t,i)=>{if(t.gone)return;const p=t.slot.position,top=C.toScreen(new THREE.Vector3(p.x,p.y+.3,0)),bot=C.toScreen(new THREE.Vector3(p.x,p.y-HIN-R,0)),edge=C.toScreen(new THREE.Vector3(p.x+R,p.y,0));
+  shake(i){const t=T[i];if(!t)return;C.tween(380,(e,q)=>{t.g.position.x=Math.sin(q*Math.PI*5)*(1-q)*.12},'lin')},
+  pick(x,y){let best=-1,bd=1e9;T.forEach((t,i)=>{if(t.gone)return;const p=t.slot.position,top=C.toScreen(v3(p.x,p.y+.3)),bot=C.toScreen(v3(p.x,p.y-HIN-R)),edge=C.toScreen(v3(p.x+R,p.y));
    const hw=Math.max(22,Math.abs(edge.x-top.x)*1.35);if(x>=top.x-hw&&x<=top.x+hw&&y>=top.y-hw&&y<=bot.y+hw*.3){const d=Math.abs(x-top.x);if(d<bd){bd=d;best=i}}});return best},
   async pour(p,st){const s=T[p.s],d=T[p.d];if(!s||!d)return;s.flying=true;s.hint=d.hint=0;
    const sp=s.slot.position,dp=d.slot.position,side=dp.x>=sp.x?1:-1;let sd=p.flip?-side:side;const bodyX=x=>dp.x-x*(HIN+R)*Math.sin(1.4);if(V.bounds&&(bodyX(sd)<V.bounds.x0-.2||bodyX(sd)>V.bounds.x1+.2))sd=-sd;
    const L0s=s.L,L1s=Math.max(0,L0s-p.amt),L0d=p.before,L1d=p.before+p.amt;s.driven=true;d.driven=true;d.L=L0d;s.target=L1s;d.target=L1d;
-   for(let k=0;k<p.amt;k++){d.cols[p.before+k]=st.pal[p.color];d.hid[p.before+k]=false}
+   for(let q=0;q<p.amt;q++){d.cols[p.before+q]=st.pal[p.color];d.hid[p.before+q]=false}
    const th0=2.0,th1=2.22+(1-L1s/CAPV)*.3;// mouth tipped below the base: about 96 to 124 degrees, more as the tube empties
-   const lipOff=th=>new THREE.Vector3(sd*R*Math.cos(th),-R*Math.sin(th),0);// rim point on the pouring side, relative to the mouth
-   const PZ=.7,TA=Math.tan(.3),pose=th=>{const l=lipOff(th);return new THREE.Vector3(dp.x-sp.x-l.x,dp.y-sp.y+.62-l.y+PZ*TA,PZ)};
-   const from=s.g.position.clone();s.g.traverse(m=>m.renderOrder+=10);const shd=s.slot.children.find(m=>m.material===shadowMat);if(shd)C.tween(200,e=>{shd.scale.setScalar(1-e*.9)});
-   // 1. lift and glide beside the target while starting to tilt around the mouth
-   const thG=.14;// glide in almost upright, so nothing reaches the mouth on the way
-   const hov=()=>pose(thG).add(new THREE.Vector3(0,HIN*.9,0));// float clear above the target first
-   await C.tween(230,e=>{const q=hov();s.g.position.lerpVectors(from,q,e);s.g.position.y+=Math.sin(e*Math.PI)*.45;s.g.rotation.z=-sd*thG*e},'out');
-   // 2. pour: stream on, levels move together, keep tilting
-   const col=st.pal[p.color],lipW=()=>s.slot.position.clone().add(s.g.position).add(lipOff(-s.g.rotation.z*sd)),surfY=()=>dp.y-HIN+Math.max(d.L,.05)*U;
-   const sm=new THREE.Mesh(new THREE.BufferGeometry(),liquidMat(col));sm.renderOrder=2;fx.add(sm);
-   let frozenA=null;const streamGeo=(grow,cut)=>{const a=frozenA||lipW(),b=new THREE.Vector3(a.x,surfY(),0),c=new THREE.Vector3(a.x,(a.y+b.y)/2,(a.z+b.z)/2);const curve=new THREE.QuadraticBezierCurve3(a,c,b);const g=new THREE.TubeGeometry(curve,24,(.055+.02*Math.min(1,p.amt/2))*(1-.75*cut),10,false);const cnt=g.index.count;const st0=Math.floor(cnt*cut/3)*3,len=Math.floor(cnt*grow/3)*3;g.setDrawRange(st0,Math.max(0,len-st0));sm.geometry.dispose();sm.geometry=g};
-   d.driven=true;s.driven=true;
-   // tip over quickly; the stream starts as soon as the liquid reaches the lip
-   const h0=hov();await C.tween(95,e=>{const th=thG+(th0-thG)*e;s.g.rotation.z=-sd*th;s.g.position.lerpVectors(h0,pose(th),Math.min(1,e*1.15));if(th>1.25)streamGeo(Math.min(.25,(th-1.25)/(th0-1.25)*.25),0)},'in');
+   const lipOff=th=>v3(sd*R*Math.cos(th),-R*Math.sin(th));// rim point on the pouring side, relative to the mouth
+   const PZ=.7,TA=Math.tan(.3),pose=th=>{const l=lipOff(th);return v3(dp.x-sp.x-l.x,dp.y-sp.y+.62-l.y+PZ*TA,PZ)};
+   const from=v3(s.g.position.x,s.g.position.y,s.g.position.z);s.front++;C.tween(200,e=>{s.shd=1-e*.9});
+   const thG=.14,hov=()=>{const q=pose(thG);q.y+=HIN*.9;return q};// glide in almost upright, clear above the target
+   const put=q=>{s.g.position=q};
+   await C.tween(230,e=>{const q=mixv(from,hov(),e);q.y+=Math.sin(e*Math.PI)*.45;put(q);s.g.rotation.z=-sd*thG*e},'out');
+   const col=st.pal[p.color],lipW=()=>{const l=lipOff(-s.g.rotation.z*sd);return v3(s.slot.position.x+s.g.position.x+l.x,s.slot.position.y+s.g.position.y+l.y,s.g.position.z)},surfY=()=>dp.y-HIN+Math.max(d.L,.05)*U;
+   // the stream: a flat ribbon in the liquid's colour with one light streak, thinner as it runs dry
+   let frozenA=null;const ribbon=()=>{const th=-s.g.rotation.z*sd,L=frozenA||{p:lipW(),th},a=C.toScreen(L.p),q=(u,o)=>[a.x+(-sd*Math.cos(L.th)*u+sd*Math.sin(L.th)*o)*k,a.y-(Math.sin(L.th)*u+Math.cos(L.th)*o)*k*CA];
+     const r=(.078+.022*Math.min(1,p.amt/2))*(1-.45*sm.cut)*k,X=a.x+sd*.1*k,O=X+sd*r,I=X-sd*r,fy=a.y+.42*k,by=C.toScreen(v3(0,surfY()+d.g.position.y)).y;return{a,q,r,X,O,I,fy,by}};
+   // out over the lower lip on a curve, then a straight fall with one light line, as on the poster. inside: the part seen through the target's glass
+   const sm={in:d,grow:0,cut:0,draw(inside){if(!sm.grow)return;const{a,q,r,X,O,I,fy,by}=ribbon(),top=a.y-.3*k,y0=top+(by-top)*sm.cut,y1=a.y+(by-a.y)*sm.grow,mouth=C.toScreen(v3(dp.x,dp.y)).y;if(y1<=y0)return;
+     ctx.save();ctx.beginPath();if(inside)ctx.rect(X-k,Math.max(y0,mouth),2*k,Math.max(0,y1-Math.max(y0,mouth)));else ctx.rect(X-k,y0,2*k,Math.max(0,Math.min(y1,mouth+.02*k)-y0));ctx.clip();ctx.fillStyle=col;ctx.beginPath();{const e0=q(-.02,.055),e1=q(.17,.055);ctx.moveTo(...e1);ctx.bezierCurveTo(e1[0]+sd*.06*k,e1[1]+.05*k,O,a.y+.06*k,O,fy);ctx.lineTo(O,by+.05*k);ctx.lineTo(I,by+.05*k);ctx.lineTo(I,fy);ctx.bezierCurveTo(I,a.y+.22*k,e0[0]+sd*.03*k,e0[1]+.05*k,...e0);ctx.closePath()}ctx.fill();
+     const h0=fy+.06*k,h1=Math.min(by,y1)-.2*k;if(h1>h0){ctx.strokeStyle=QS.CREAM;ctx.globalAlpha=.5;ctx.lineWidth=r*.34;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(X-r*.3,h0);ctx.lineTo(X-r*.3,h1);ctx.stroke()}ctx.restore();
+     // round ends, and a small bright ring where it meets the liquid
+     const cap=(y,on)=>{if(on&&(inside?y>mouth:y<=mouth)){ctx.fillStyle=col;ctx.beginPath();ctx.arc(X,y,r,0,7);ctx.fill()}};cap(y0,sm.cut>.02);cap(y1-r*.6,sm.grow<1);
+     if(inside&&sm.grow>=1){ctx.fillStyle=QS.tones(col).left;ctx.beginPath();ctx.ellipse(X,by,r*1.9,r*.62,0,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(X,by-r*.05,r,r*.4,0,0,7);ctx.fill()}}};fx.push(sm);d.stream=(d.stream||0)+1;
+   const stream=(grow,cut)=>{sm.grow=grow;sm.cut=cut};
+   s.driven=true;d.driven=true;// again: another pour into or out of these tubes may have ended during the glide
+   const h0=hov();await C.tween(95,e=>{const th=thG+(th0-thG)*e;s.g.rotation.z=-sd*th;put(mixv(h0,pose(th),Math.min(1,e*1.15)));if(th>1.25)stream(Math.min(.25,(th-1.25)/(th0-1.25)*.25),0)},'in');
    const dur=230+p.amt*70;
-   C.tween(dur*.2,()=>{}).then(()=>{splash(new THREE.Vector3(dp.x,surfY()+.03,0),col);d.wob=.08});
-   await C.tween(dur,e=>{const k=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;s.g.rotation.z=-sd*(th0+(th1-th0)*k);const q=pose(-s.g.rotation.z*sd);s.g.position.copy(q);s.L=L0s+(L1s-L0s)*e;d.L=L0d+(L1d-L0d)*Math.max(0,(e-.2)/.8);streamGeo(Math.min(1,.25+e*4),0)},'lin');
+   C.tween(dur*.2,()=>{}).then(()=>{splash(d,dp,surfY,col);d.wob=.08});
+   await C.tween(dur,e=>{const q=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;s.g.rotation.z=-sd*(th0+(th1-th0)*q);put(pose(-s.g.rotation.z*sd));s.L=L0s+(L1s-L0s)*e;d.L=L0d+(L1d-L0d)*Math.max(0,(e-.2)/.8);stream(Math.min(1,.25+e*4),0)},'lin');
    s.L=L1s;d.L=L1d;d.wob=.12;
-   // 3. stream falls away, tube swings back and settles
-   frozenA=lipW();const fall=C.tween(60,e=>streamGeo(1,Math.min(1,e*1.3)),'out').then(()=>{fx.remove(sm);sm.geometry.dispose()});
-   const back=s.g.position.clone(),rz=s.g.rotation.z;// the tube starts swinging back as the last drop leaves
-   await C.tween(300,e=>{s.g.position.lerpVectors(back,new THREE.Vector3(0,0,0),e);s.g.position.y+=Math.sin(Math.min(1,e)*Math.PI)*.6;s.g.position.z=back.z*(1-e)+Math.sin(Math.min(1,e)*Math.PI)*.4;s.g.rotation.z=rz*Math.max(0,1-e*1.4)},'out');
-   await fall;if(shd)shd.scale.setScalar(1);s.g.position.set(0,0,0);s.g.rotation.z=0;s.g.traverse(m=>m.renderOrder-=10);s.lift=0;s.liftT=0;s.flying=false;s.driven=false;d.driven=false;
+   frozenA={p:lipW(),th:-s.g.rotation.z*sd};const fall=C.tween(60,e=>stream(1,Math.min(1,e*1.3)),'out').then(()=>{fx.splice(fx.indexOf(sm),1);d.stream--;d.strEnd=now()});
+   const back=s.g.position,rz=s.g.rotation.z;// the tube starts swinging back as the last drop leaves
+   await C.tween(300,e=>{const q=mixv(back,v3(0,0,0),e),m=Math.sin(Math.min(1,e)*Math.PI);q.y+=m*.6;q.z=back.z*(1-e)+m*.4;put(q);s.g.rotation.z=rz*Math.max(0,1-e*1.4)},'out');
+   await fall;s.shd=1;put(v3(0,0,0));s.g.rotation.z=0;s.front--;s.lift=0;s.liftT=0;s.flying=false;s.driven=false;d.driven=false;
    V.sync(p.s,st);V.sync(p.d,st);C.render()},
   complete(i,st){const t=T[i];if(!t)return;const col=st.pal[st.tubes[i][0]];
-   C.tween(520,(e,q)=>{const k=Math.sin(q*Math.PI)*(1-q*.5);t.g.position.y=t.lift+k*.25;t.g.scale.set(1+k*.04,1-k*.03,1)},'lin').then(()=>t.g.scale.set(1,1,1));
-   sparks(new THREE.Vector3(t.slot.position.x,t.slot.position.y+.3,.5),col);
-   // after the cork settles, the finished tube rises a little and dissolves into sparkles; its place stays empty
+   C.tween(520,(e,q)=>{const m=Math.sin(q*Math.PI)*(1-q*.5);t.g.position.y=t.lift+m*.25;t.g.scale={x:1+m*.04,y:1-m*.03}},'lin').then(()=>{t.g.scale={x:1,y:1}});
+   (function burst(){t.stream||now()-(t.strEnd||0)<230?C.tween(30,()=>{}).then(burst):sparks(v3(t.slot.position.x,t.slot.position.y+.3,.5),col)})();// never while the last drops are still falling
+   // after the cork settles, the finished tube rises a little and dissolves into bubbles; its place stays empty
    C.tween(900,()=>{}).then(()=>{if(!t.done)return;const y0=t.g.position.y;t.gone=true;
-    C.tween(420,(e)=>{t.g.position.y=y0+e*.5;t.g.scale.setScalar(1-e*.55)},'in').then(()=>{if(!t.done){t.gone=false;t.g.scale.set(1,1,1);t.g.position.y=y0;return}t.slot.visible=false;t.g.scale.set(1,1,1);t.g.position.y=0;C.render()});
-    C.tween(260,()=>{}).then(()=>{sparks(new THREE.Vector3(t.slot.position.x,t.slot.position.y-HIN*.4,.6),col);sparks(new THREE.Vector3(t.slot.position.x,t.slot.position.y-HIN*.1,.6),col)})})},
-  win(){T.forEach((t,i)=>C.tween(700,(e,q)=>{const k=Math.sin(q*Math.PI);t.g.position.y=k*.4;t.g.rotation.z=Math.sin(q*Math.PI*2)*.08*k},'lin',i*55))},
-  addTube(st){const i=T.length;T.push(makeTube());V.layout(st);V.sync(i,st,true);const t=T[i];C.tween(420,e=>{t.g.scale.setScalar(.4+.6*e);t.g.position.y=-(1-e)*.6},'back')},
-  dispose(){C.renderer.dispose()}
+    C.tween(420,e=>{t.g.position.y=y0+e*.5;t.g.scale={x:1-e*.55,y:1-e*.55}},'in').then(()=>{if(!t.done){t.gone=false;t.g.scale={x:1,y:1};t.g.position.y=y0;return}t.slot.visible=false;t.g.scale={x:1,y:1};t.g.position.y=0;C.render()});
+    C.tween(260,()=>{}).then(()=>{sparks(v3(t.slot.position.x,t.slot.position.y-HIN*.4,.6),col);sparks(v3(t.slot.position.x,t.slot.position.y-HIN*.1,.6),col)})})},
+  win(){T.forEach((t,i)=>C.tween(700,(e,q)=>{const m=Math.sin(q*Math.PI);t.g.position.y=m*.4;t.g.rotation.z=Math.sin(q*Math.PI*2)*.08*m},'lin',i*55))},
+  addTube(st){const i=T.length;T.push(makeTube());V.layout(st);V.sync(i,st,true);const t=T[i];C.tween(420,e=>{const q=.4+.6*e;t.g.scale={x:q,y:q};t.g.position.y=-(1-e)*.6},'back')},
+  dispose(){}
  };
- function splash(pos,col){const g=new THREE.RingGeometry(.08,.16,24),m=new THREE.MeshBasicMaterial({color:new THREE.Color(col).lerp(new THREE.Color(0xffffff),.4),transparent:true,depthWrite:false}),r=new THREE.Mesh(g,m);r.position.copy(pos);r.rotation.x=-1.2;r.renderOrder=31;fx.add(r);
-  C.tween(300,e=>{r.scale.setScalar(1+e*1.2);m.opacity=(1-e)*.8}).then(()=>{fx.remove(r);g.dispose();m.dispose()})}
- function sparks(pos,col){const n=14,g=new THREE.BufferGeometry(),arr=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;v.push([Math.cos(a)*(.8+Math.random()*.6),Math.sin(a)*(.8+Math.random()*.6)+.9])}
-  g.setAttribute('position',new THREE.BufferAttribute(arr,3));const m=new THREE.PointsMaterial({color:new THREE.Color(col).lerp(new THREE.Color(0xffffff),.35),size:.16,transparent:true,depthWrite:false});const pts=new THREE.Points(g,m);pts.renderOrder=32;fx.add(pts);
-  C.tween(700,e=>{for(let i=0;i<n;i++){arr[i*3]=pos.x+v[i][0]*e;arr[i*3+1]=pos.y+v[i][1]*e-1.2*e*e;arr[i*3+2]=pos.z}g.attributes.position.needsUpdate=true;m.opacity=1-e},'out').then(()=>{fx.remove(pts);g.dispose();m.dispose()})}
- C.tick.add(()=>false);
+ // rings on the surface where the stream lands
+ function splash(d,dp,surfY,col){const f={in:d,q:0,draw(){const p=C.toScreen(v3(dp.x,surfY()+d.g.position.y+.02));ctx.save();ctx.strokeStyle=QS.tones(col).top;ctx.lineWidth=.04*k;ctx.globalAlpha=1-f.q;ctx.beginPath();ctx.ellipse(p.x,p.y,(.12+.24*f.q)*k,(.045+.07*f.q)*k,0,0,7);ctx.stroke();ctx.restore()}};fx.push(f);C.tween(300,e=>{f.q=e}).then(()=>{fx.splice(fx.indexOf(f),1)})}
+ // the poster's bubbles, in the liquid's light tone and cream
+ function sparks(pos,col){const n=14,v=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;v.push([Math.cos(a)*(.8+Math.random()*.6),Math.sin(a)*(.8+Math.random()*.6)+.9])}
+  const f={e:0,draw(){ctx.save();ctx.globalAlpha=Math.min(1,f.e*4)*(1-f.e*f.e);v.forEach(([x,y],i)=>{const p=C.toScreen(v3(pos.x+x*f.e,pos.y+y*f.e-1.2*f.e*f.e,pos.z)),r=(.06+.04*(i%3))*k*(1-f.e*.35);ctx.fillStyle=i%3===1?QS.CREAM:i%3?QS.tones(col).top:QS.tone(col,Math.max(0,.6-QS.toLch(col)[0]),1);ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.fill()});ctx.restore()}};fx.push(f);C.tween(700,e=>{f.e=e},'out').then(()=>{fx.splice(fx.indexOf(f),1)})}
  return V}
-
-/* ================= Inlay ================= */
-
-// one light direction for both games: key light from the upper left and front, soft ambient, glossy specular, rim light
-const SHADE_GLSL=`
-vec3 qhShade(vec3 base,vec3 n,float gloss,float specAmt,float rimAmt){
- vec3 L=normalize(vec3(-0.5,0.62,0.6));vec3 V=vec3(0.0,0.0,1.0);n=normalize(n);
- float nl=max(dot(n,L),0.0);float wrap=max((dot(n,L)+0.35)/1.35,0.0);
- vec3 col=base*(0.38+0.5*wrap+0.22*nl);
- vec3 H=normalize(L+V);float sp=pow(max(dot(n,H),0.0),gloss)*specAmt;
- float fr=pow(1.0-max(n.z,0.0),2.5)*rimAmt;
- col+=vec3(sp)+fr*mix(base,vec3(1.0),0.6);
- float fill=max(dot(n,normalize(vec3(0.6,-0.3,0.5))),0.0)*0.08;col+=base*fill;
- return col;}`;
-function qhMat(opts){const m=new THREE.MeshStandardMaterial(Object.assign({color:0xffffff},opts.base||{}));
- m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+SHADE_GLSL)
-  .replace('#include <tonemapping_fragment>','gl_FragColor.rgb=qhShade(diffuseColor.rgb,normal,'+opts.gloss.toFixed(1)+','+opts.spec.toFixed(2)+','+opts.rim.toFixed(2)+');\n#include <tonemapping_fragment>')};
- m.customProgramCacheKey=()=>'qh-'+opts.key;return m}
-
-// glass: nearly clear in the middle, glowing at the edges (fresnel), faint cool tint
-function glassMat(back){const m=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,depthWrite:false,side:back?THREE.BackSide:THREE.FrontSide});
- m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',back?
-  'float ed=1.0-abs(normalize(normal).z);gl_FragColor=vec4(vec3(0.55,0.78,0.82)*0.55,0.10+0.18*pow(ed,2.0));\n#include <tonemapping_fragment>':
-  'vec3 nn=normalize(normal);float ed=1.0-abs(nn.z);float side=smoothstep(0.2,0.95,ed);float sh=exp(-pow((nn.x+0.55)/0.26,2.0))*0.10+exp(-pow((nn.x-0.78)/0.18,2.0))*0.05;gl_FragColor=vec4(mix(vec3(0.80,0.95,1.0),vec3(1.0),sh),clamp(0.035+0.42*pow(side,2.2)+sh,0.0,0.85));\n#include <tonemapping_fragment>')};
- m.customProgramCacheKey=()=>back?'qh-glass-b':'qh-glass-f';return m}
-function inlayView(canvas,o){
- const C=core(canvas,Object.assign({gemLight:true},o||{})),{scene}=C;
- const GW=18,GH=24,TRAYC=12;let N=GW*GH,TRAYN=24;
- const S=.84;// gem size, inset from the cell edge
- const shape=new THREE.Shape(),rr=.16,a=S/2-.16;shape.moveTo(-a+rr,-a);shape.lineTo(a-rr,-a);shape.quadraticCurveTo(a,-a,a,-a+rr);shape.lineTo(a,a-rr);shape.quadraticCurveTo(a,a,a-rr,a);shape.lineTo(-a+rr,a);shape.quadraticCurveTo(-a,a,-a,a-rr);shape.lineTo(-a,-a+rr);shape.quadraticCurveTo(-a,-a,-a+rr,-a);
- const gemGeo=new THREE.ExtrudeGeometry(shape,{depth:.06,bevelEnabled:true,bevelThickness:.2,bevelSize:.16,bevelSegments:5,curveSegments:5});gemGeo.translate(0,0,-.03);gemGeo.computeVertexNormals();
- const gemMat=qhMat({key:'pillow',gloss:16,spec:.06,rim:.06});
- const facetGeo=(()=>{const q=.43,c=.14,out=[[-q+c,-q],[q-c,-q],[q,-q+c],[q,q-c],[q-c,q],[-q+c,q],[-q,q-c],[-q,-q+c]],k=.62,zr=.13,za=.24,zb=-.02,P=[];
-  const tri=(a,b,d)=>P.push(...a,...b,...d);
-  for(let i=0;i<8;i++){const j=(i+1)%8,[ax,ay]=out[i],[bx,by]=out[j];
-   tri([ax,ay,zb],[bx,by,zb],[bx*k,by*k,zr]);tri([ax,ay,zb],[bx*k,by*k,zr],[ax*k,ay*k,zr]);// bevel
-   tri([ax*k,ay*k,zr],[bx*k,by*k,zr],[0,0,za])}// crown
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();return g})();
- const facetMat=qhMat({key:'facet',gloss:8,spec:0,rim:.08,base:{flatShading:true}});
- const haloMat=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,visible:false});const haloGeo=new THREE.PlaneGeometry(1.75,1.75);
-
- const glintGeo=new THREE.CircleGeometry(.11,16);glintGeo.scale(1.5,1,1);
- const glintMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false,visible:false});
- const dropGeo=new THREE.PlaneGeometry(1.05,1.05),dropMat=new THREE.MeshBasicMaterial({map:radialTex('rgba(0,0,0,.6)','rgba(0,0,0,0)'),transparent:true,depthWrite:false});
- const tileGeo=new THREE.PlaneGeometry(1.002,1.002);
- const sockGeo=(()=>{const sh=new THREE.Shape(),a=.5,r=.24;sh.moveTo(-a+r,-a);sh.lineTo(a-r,-a);sh.quadraticCurveTo(a,-a,a,-a+r);sh.lineTo(a,a-r);sh.quadraticCurveTo(a,a,a-r,a);sh.lineTo(-a+r,a);sh.quadraticCurveTo(-a,a,-a,a-r);sh.lineTo(-a,-a+r);sh.quadraticCurveTo(-a,-a,-a+r,-a);return new THREE.ShapeGeometry(sh,6)})();
- const tileMat=new THREE.MeshBasicMaterial({color:0xffffff});
- const slotMat=new THREE.MeshBasicMaterial({color:0x2b474d});
- const plateMat=new THREE.MeshBasicMaterial({color:0x0e2327});
- let facets=null,halos=null,gems=null,tiles=null,slots=null,plate=null,trayPlate=null,glints=null,drops=null,holes=null,lips=null;
- const holeMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false});
- const E=[];// gem entities: {pos:Vector3, scale, col, hot}
- const dummy=new THREE.Object3D(),tmpC=new THREE.Color(),Z0=new THREE.Matrix4();
- let pal=[],cellEnt=[],slotEnt=[],targets=[],hintSet=new Set();
- function cellXY(i){return[(i%GW)-GW/2+.5,GH/2-.5-Math.floor(i/GW)]}
- function slotXY(k){const row=Math.floor(k/TRAYC),col=k%TRAYC,s=1.5;return[(col-(TRAYC-1)/2)*s,-GH/2-1.6-row*s]}
- function writeGem(id){const e=E[id],hv=e.hv||0,b=hv?Math.sin(now()/260+id)*.07*hv:0,hp=e.hint?Math.sin(now()/140)*.5+.5:0;{const zl=hv*.55+b+hp*.35,cp=C.camera.position,k=zl/Math.max(1,cp.z);dummy.position.set(e.pos.x-(e.pos.x-cp.x)*k,e.pos.y-(e.pos.y-cp.y)*k,e.pos.z+zl)}dummy.rotation.set((e.rx||0)+hv*.08,e.ry||0,(e.rz||0)+(e.hint?Math.sin(now()/110)*.12:0));const sc=e.s*(1+hv*.16+hp*.12);dummy.scale.set(e.sx*sc,e.sy*sc,sc*(e.sz==null?1:e.sz));dummy.updateMatrix();const pillow=e.sz!=null&&e.sz<1;Z0.makeScale(0,0,0);gems.setMatrixAt(id,pillow?dummy.matrix:Z0);facets.setMatrixAt(id,pillow?Z0:dummy.matrix);gems.instanceMatrix.needsUpdate=true;facets.instanceMatrix.needsUpdate=true;
-  if(hv>.01){const p=dummy.position.clone();dummy.position.set(p.x,p.y,p.z-.1);dummy.rotation.set(0,0,0);dummy.position.z=-.01;dummy.scale.set(sc*hv,sc*hv,1);dummy.updateMatrix();halos.setMatrixAt(id,dummy.matrix)}else halos.setMatrixAt(id,Z0);halos.instanceMatrix.needsUpdate=true;
-  const z=dummy.position.z,gx=dummy.position.x,gy=dummy.position.y;dummy.rotation.set(0,0,0);dummy.position.set(gx-.2*sc,gy+.2*sc,z+.3*sc*(e.sz==null?1:e.sz));const gs=pillow?.6:1;dummy.scale.set(sc*e.sx*gs,sc*e.sy*gs,1);dummy.updateMatrix();glints.setMatrixAt(id,dummy.matrix);glints.instanceMatrix.needsUpdate=true;
-  const lift=Math.max(0,z),flat=e.sz!=null&&e.sz<1;dummy.position.set(e.pos.x+.09+lift*.28,e.pos.y-.11-lift*.28,-.015);const ds=flat?0:sc*(1+lift*.35);dummy.scale.set(ds,ds,1);dummy.updateMatrix();drops.setMatrixAt(id,dummy.matrix);drops.instanceMatrix.needsUpdate=true}
- function colorGem(id){tmpC.set(pal[E[id].col]);gems.setColorAt(id,tmpC);facets.setColorAt(id,tmpC);gems.instanceColor.needsUpdate=true;facets.instanceColor.needsUpdate=true;halos.setColorAt(id,tmpC.lerp(new THREE.Color(0xffffff),.7));halos.instanceColor.needsUpdate=true}
- const DK=new THREE.Color(0x0b1a1e),BOARD=new THREE.Color(0x1d3338),GR=new THREE.Color();
- function tileColor(i,empty){const c=new THREE.Color(pal[targets[i]]);c.lerp(BOARD,.74);tiles.setColorAt(i,c);tiles.instanceColor.needsUpdate=true;if(holes)holeAt(i,empty)}
- function holeAt(i,on){const[x,y]=cellXY(i);dummy.rotation.set(0,0,0);
-  // sunken socket: a dark rim of shadow along the top and left (light comes from the top left), then the matte floor
-  if(lips){dummy.position.set(x,y,-.025);const k0=on?.82:0;dummy.scale.set(k0,k0,1);dummy.updateMatrix();lips.setMatrixAt(i,dummy.matrix);lips.instanceMatrix.needsUpdate=true}
-  dummy.position.set(x+.035,y-.035,-.02);const k=on?.75:0;dummy.scale.set(k,k,1);
-  if(on&&pal){const base=new THREE.Color(pal[targets[i]]).lerp(BOARD,.7);const floor=base.clone().lerp(DK,.45),shade=base.clone().lerp(DK,.85);
-   if(lips){lips.setColorAt(i,shade);lips.instanceColor.needsUpdate=true}holes.setColorAt(i,floor);holes.instanceColor.needsUpdate=true}
-  dummy.updateMatrix();holes.setMatrixAt(i,dummy.matrix);holes.instanceMatrix.needsUpdate=true}
- function restFor(where){if(where.cell!=null){const[x,y]=cellXY(where.cell);return{x,y,z:0,s:1}}const[x,y]=slotXY(where.slot);return{x,y,z:.1,s:1.3}}
- function settle(id,where,setOk){const r=restFor(where),e=E[id];e.pos.set(r.x,r.y,setOk?-.08:.06);e.s=where.cell!=null?(setOk?1.18:.9):r.s;e.sz=setOk?.34:1;e.sx=e.sy=1;writeGem(id);if(where.cell!=null)holeAt(where.cell,false)}
- const hovSet=new Set();
- C.tick.add(t=>{let busy=false;for(const id of hovSet){const e=E[id],tg=e.hvT||0;if(Math.abs((e.hv||0)-tg)>.002){e.hv=(e.hv||0)+(tg-(e.hv||0))*.25;busy=true}else e.hv=tg;writeGem(id);if(tg>0)busy=true;else if(e.hv===0)hovSet.delete(id)}
-  for(const id of hintSet){writeGem(id);busy=true}return busy});
- const V={C,
-  build(st){pal=st.pal;N=st.cells.length;TRAYN=st.tray.length;targets=st.cells.map(c=>c.t);hintSet.clear();
-   [gems,tiles,slots,plate,trayPlate].forEach(m=>m&&scene.remove(m));
-   plate=new THREE.Mesh(new THREE.BoxGeometry(GW+.5,GH+.5,.3),plateMat);plate.position.z=-.22;scene.add(plate);
-   const rows=Math.ceil(TRAYN/TRAYC);trayPlate=new THREE.Mesh(new THREE.BoxGeometry(TRAYC*1.5+.4,rows*1.5+.4,.3),plateMat);trayPlate.position.set(0,-GH/2-1.6-(rows-1)*.75,-.22);scene.add(trayPlate);
-   if(holes)scene.remove(holes);if(lips)scene.remove(lips);holes=new THREE.InstancedMesh(sockGeo,holeMat,N);holes.renderOrder=1;scene.add(holes);lips=new THREE.InstancedMesh(sockGeo,holeMat,N);lips.renderOrder=0.5;scene.add(lips);for(let i=0;i<N;i++){holes.setColorAt(i,DK);lips.setColorAt(i,DK);holeAt(i,false)}
-   tiles=new THREE.InstancedMesh(tileGeo,tileMat,N);for(let i=0;i<N;i++){const[x,y]=cellXY(i);dummy.position.set(x,y,-.03);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();tiles.setMatrixAt(i,dummy.matrix);tileColor(i,false)}scene.add(tiles);
-   slots=new THREE.InstancedMesh(sockGeo,slotMat,TRAYN);for(let k=0;k<TRAYN;k++){const[x,y]=slotXY(k);dummy.position.set(x,y,-.03);dummy.rotation.set(0,0,0);dummy.scale.set(1.32,1.32,1);dummy.updateMatrix();slots.setMatrixAt(k,dummy.matrix)}scene.add(slots);
-   [glints,drops].forEach(m=>m&&scene.remove(m));drops=new THREE.InstancedMesh(dropGeo,dropMat,N);drops.renderOrder=1;scene.add(drops);
-   [facets,halos].forEach(m=>m&&scene.remove(m));halos=new THREE.InstancedMesh(haloGeo,haloMat,N);halos.renderOrder=1;scene.add(halos);
-   gems=new THREE.InstancedMesh(gemGeo,gemMat,N);gems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);gems.renderOrder=2;scene.add(gems);
-   facets=new THREE.InstancedMesh(facetGeo,facetMat,N);facets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);facets.renderOrder=2;scene.add(facets);
-   glints=new THREE.InstancedMesh(glintGeo,glintMat,N);glints.renderOrder=3;scene.add(glints);
-   E.length=0;cellEnt=Array(N).fill(-1);slotEnt=Array(TRAYN).fill(-1);let id=0;
-   const place=(col,where)=>{E.push({pos:new THREE.Vector3(),s:1,sx:1,sy:1,col});if(where.cell!=null)cellEnt[where.cell]=id;else slotEnt[where.slot]=id;settle(id,where,where.cell!=null&&col===targets[where.cell]);colorGem(id);id++};
-   st.cells.forEach((c,i)=>{if(c.g!=null)place(c.g,{cell:i});else tileColor(i,true)});st.tray.forEach((v,k)=>{if(v!=null)place(v,{slot:k})});
-   for(;id<N;id++){E.push({pos:new THREE.Vector3(0,0,-50),s:0,sx:1,sy:1,col:0});writeGem(id);colorGem(id)}
-   V.fit();C.render()},
-  fit(){const rows=Math.ceil(TRAYN/TRAYC);C.fit({x0:-GW/2-.3,x1:GW/2+.3,y0:-GH/2-1.6-(rows-1)*1.5-1,y1:GH/2+.3},0,.15)},
-  resize(W,H){C.resize(W,H);if(gems)V.fit()},
-  pick(x,y){const r=C.ray(x,y),pl=new THREE.Plane(new THREE.Vector3(0,0,1),0),p=new THREE.Vector3();if(!r.ray.intersectPlane(pl,p))return null;
-   const cx=Math.floor(p.x+GW/2),cy=Math.floor(GH/2-p.y);if(cx>=0&&cx<GW&&cy>=0&&cy<GH)return{cell:cy*GW+cx};
-   for(let k=0;k<TRAYN;k++){const[sx,sy]=slotXY(k);if(Math.abs(p.x-sx)<.75&&Math.abs(p.y-sy)<.75)return{slot:k}}return null},
-  // moves: [{from:{cell|slot},to:{cell|slot},delay}]
-  hover(list){for(const id of hovSet)E[id].hvT=0;list.forEach(w=>{const id=w.cell!=null?cellEnt[w.cell]:slotEnt[w.slot];if(id>=0){E[id].hvT=1;hovSet.add(id)}});C.render()},
-  move(moves,st){V.clearHint();const jobs=[];
-   const ids=moves.map(m=>m.from.cell!=null?cellEnt[m.from.cell]:slotEnt[m.from.slot]);
-   moves.forEach((m,j)=>{if(m.from.cell!=null){cellEnt[m.from.cell]=-1;tileColor(m.from.cell,true)}else slotEnt[m.from.slot]=-1});
-   moves.forEach((m,j)=>{const id=ids[j];if(id<0)return;if(m.to.cell!=null)cellEnt[m.to.cell]=id;else slotEnt[m.to.slot]=id;
-    const e=E[id];e.sz=1;e.pos.z+=(e.hv||0)*.6;e.s*=1+(e.hv||0)*.1;e.hv=0;e.hvT=0;hovSet.delete(id);const from=e.pos.clone(),s0=e.s,r=restFor(m.to),ok=m.to.cell!=null&&e.col===targets[m.to.cell],s1=m.to.cell!=null?(ok?1.18:.9):r.s,dist=Math.hypot(r.x-from.x,r.y-from.y),hgt=Math.min(2.4,.8+dist*.12),dur=Math.min(420,230+dist*10);
-    jobs.push(C.tween(dur,(k,q)=>{e.pos.set(from.x+(r.x-from.x)*k,from.y+(r.y-from.y)*k,(ok?0:.06)*k+from.z*(1-k)+Math.sin(q*Math.PI)*hgt);e.s=s0+(s1-s0)*k+Math.sin(q*Math.PI)*.25;e.rz=Math.sin(q*Math.PI)*(r.x>from.x?-.35:.35);e.rx=-Math.sin(q*Math.PI)*.3;writeGem(id)},'inOut',m.delay||0).then(()=>{e.rz=e.rx=0;
-     return C.tween(240,(k,q)=>{const b=Math.sin(q*Math.PI)*(1-q);e.sx=1+b*.22;e.sy=1-b*.18;writeGem(id)},'lin')}).then(()=>{e.sx=e.sy=1;settle(id,m.to,ok);if(m.to.cell!=null)tileColor(m.to.cell,false)}))});
-   return Promise.all(jobs)},
-  hint(cells){V.clearHint();cells.forEach(i=>{const id=cellEnt[i];if(id>=0){hintSet.add(id);E[id].hint=1}});C.render()},
-  clearHint(){for(const id of hintSet){E[id].hint=0;writeGem(id)}hintSet.clear();C.render()},
-  shake(where){const id=where.cell!=null?cellEnt[where.cell]:slotEnt[where.slot];if(id<0)return;const e=E[id],x0=e.pos.x;C.tween(360,(k,q)=>{e.pos.x=x0+Math.sin(q*Math.PI*5)*(1-q)*.18;writeGem(id)},'lin').then(()=>{e.pos.x=x0;writeGem(id)})},
-  win(){const all=[];for(let i=0;i<N;i++){const id=cellEnt[i];if(id<0)continue;const e=E[id],[x,y]=cellXY(i),d=Math.hypot(x,y);all.push(C.tween(520,(k,q)=>{e.s=1.07+(1.1-1.07)*k;e.pos.z=Math.sin(q*Math.PI)*.6;e.ry=Math.sin(q*Math.PI)*.6;writeGem(id)},'out',d*28).then(()=>{e.ry=0;e.pos.z=0;e.s=1.1;writeGem(id)}))}
-   C.tween(500,k=>{tileMat.opacity=1;},'lin');return Promise.all(all)},
-  dispose(){C.renderer.dispose()}
- };
- return V}
-return{pourView,inlayView,EASE}}
-if(typeof module!=='undefined')module.exports=QH3D;
 
 /* ---------- Inlay board, drawn flat in 2D at the screen's full sharpness ----------
    Each cell shows its target colour as the grout around a gem, so the picture is always hinted.
@@ -1279,8 +1208,8 @@ function perchLevel(L){const N=perchSize(L),r=rng(L*7741+9);
 if(typeof module!=='undefined')module.exports={perchLevel,perchCount,perchSize};
 
 // Perch board: flat rounded tiles on a white board, drawn at device sharpness
-const PERCH_PAL=['#c98260','#ecd27a','#9ccb7c','#5fa39d','#8cc6ec','#56628f','#ab97dc','#9a4a7c','#f2b4c6'];// in hue order
-const PERCH_BG='#12292f',PERCH_BOARD='#1f4351';
+const PERCH_PAL=['#c16139','#f0a550','#437041','#46a898','#b4dce7','#3a5c9b','#957ec0','#a04f7b','#f4b9ba'];// from the swatch book in style.js, in hue order
+const PERCH_BG='#12292f',PERCH_BOARD='#1c3a48';
 // our own songbird silhouette, in a 100-unit box centred on 0: body, head, tail, beak
 const PERCH_BIRD='M30-14C30-30 8-34 0-22C-12-18-24-10-34-14L-46-18C-44-8-40 0-34 4C-32 22-10 30 6 28C24 26 34 10 30-14ZM29-9L40-13L29-17Z';
 // give each patch a colour so that touching patches look as different as possible
@@ -1289,34 +1218,34 @@ function perchColors(N,reg){const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),1
  const order=[...Array(N).keys()].sort((a,b)=>nb[b].size-nb[a].size),out=Array(N).fill(-1),used=new Set();
  for(const g of order){let best=-1,bs=-1;for(let c=0;c<P.length;c++){if(used.has(c))continue;let s=1e9;nb[g].forEach(h=>{if(out[h]>=0)s=Math.min(s,d(P[c],P[out[h]]))});if(s>bs){bs=s;best=c}}out[g]=best;used.add(best)}
  return out.map(c=>PERCH_PAL[c])}
+// an X is flat, with no rim: cream on deeper tiles and the tile's own ink on pale ones, as the poster's titles are
+function perchX(h){const[L,C,H]=QS.toLch(h);return L>.72?QS.lch(.36,Math.max(.06,Math.min(.085,C)),H):QS.CREAM}
+// a bird stands on its own tile with no box round it, so it parts from the tile by lightness: a brighter tone of the patch
+// colour on deep tiles, a deeper one on pale tiles. Its shade on the tile is a step of the tile's own colour
+function perchBirdHue(h){const[L,C,H]=QS.toLch(h);return L>.72?QS.lch(H>50&&H<100?.62:.63,H>50&&H<100?.145:Math.min(.125,C*1.9),H>50&&H<100?48:H):QS.lch(Math.min(.83,L+.21),Math.max(.085,C*.92),H)}
+function perchShade(h){const[L]=QS.toLch(h);return QS.tone(h,L>.72?-.13:-.12,1)}
+// the small mark on a tile that is already ruled out
+function perchRim(h){return QS.tone(h,-.105,1)}
 function perchLite(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));return`rgb(${c.map(v=>Math.round(v+(255-v)*.3)).join(',')})`}
 // our own cartoon songbird, drawn with depth in its patch colour (units: a 100 box, centre 0)
 function perchTones(hex){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),m=(b,t)=>`rgb(${c.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
  return{hi:m([255,255,255],.5),mid:hex,lo:m([28,22,40],.32),wing:m([28,22,40],.18),wingHi:m([255,255,255],.25),tail:m([28,22,40],.26)}}
 function perchDim(hex){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),b=[31,67,81];return'#'+c.map((v,i)=>Math.round(v+(b[i]-v)*.62).toString(16).padStart(2,'0')).join('')}
-function perchBirdCanvas(ctx,size,hex,cut,dim){const k=size/90,T=perchTones(hex);ctx.save();ctx.scale(k,k);ctx.translate(3,2);
- // a muted bird is the same drawing, every colour folded toward the board
- const BD=[92,118,130],cf=c=>{if(!dim)return c;let v,a=1;if(c[0]==='#')v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));else{const m=c.match(/[\d.]+/g).map(Number);v=m.slice(0,3);if(m.length>3)a=m[3]}
-  const g=.299*v[0]+.587*v[1]+.114*v[2],w=v.map(x=>x*.3+g*.7),o=w.map((x,i)=>Math.round(x+(BD[i]-x)*.5));return a<1?`rgba(${o.join(',')},${a})`:`rgb(${o.join(',')})`};
+// the poster's bird on canvas (same shapes as perchBirdSVG): soft two-tone body, cream belly, no outline
+function perchBirdCanvas(ctx,size,hex,empty){const k=size/90,q=QS.tones(hex),T={hi:q.top,mid:hex,lo:QS.tone(hex,-.085,1.05),wing:q.right,wingHi:q.left,tail:QS.tone(hex,-.05,1)};ctx.save();ctx.scale(k,k);ctx.translate(3,2);
  const E=(x,y,rx,ry,r)=>{ctx.beginPath();ctx.ellipse(x,y,rx,ry,r||0,0,7)},tail=()=>{ctx.beginPath();ctx.moveTo(-22,2);ctx.quadraticCurveTo(-40,-16,-49,-10);ctx.quadraticCurveTo(-42,2,-49,14);ctx.quadraticCurveTo(-36,20,-22,16);ctx.closePath()},
   tuft=()=>{ctx.beginPath();ctx.moveTo(10,-29);ctx.quadraticCurveTo(8,-40,16,-38);ctx.quadraticCurveTo(13,-33,17,-30);ctx.closePath()},beak=()=>{ctx.beginPath();ctx.moveTo(31,-17);ctx.lineTo(43,-12);ctx.lineTo(31,-7);ctx.closePath()};
- const rg=(x,y,r)=>{const g=ctx.createRadialGradient(x,y,r*.08,x+6,y+10,r);g.addColorStop(0,cf(T.hi));g.addColorStop(.45,cf(T.mid));g.addColorStop(1,cf(T.lo));return g};
- const lg=(x0,y0,x1,y1,a,b)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,cf(a));g.addColorStop(1,cf(b));return g};
- if(cut!==false){ctx.fillStyle='rgba(10,20,25,.28)';E(2,31,26,4.5);ctx.fill()}
- // white sticker edge around the whole bird, tuft and beak included
- ctx.lineJoin='round';ctx.strokeStyle=cf('#ffffff');ctx.lineWidth=7;tail();ctx.stroke();E(0,7,30,25);ctx.stroke();E(15,-13,18,18);ctx.stroke();tuft();ctx.stroke();beak();ctx.stroke();
+ // a bird still to be placed is an empty place: its shape cut into the board, with the light lip of a well
+ if(empty){for(const[c,dy]of[['#3b6072',2.6],[QS.WELL,0]]){ctx.save();ctx.translate(0,dy);ctx.fillStyle=c;tail();ctx.fill();E(0,7,30,25);ctx.fill();E(15,-13,18,18);ctx.fill();tuft();ctx.fill();beak();ctx.fill();ctx.restore()}ctx.restore();return}
+ const rg=(x,y,r)=>{const g=ctx.createRadialGradient(x,y,r*.08,x+6,y+10,r);g.addColorStop(0,T.hi);g.addColorStop(.5,T.mid);g.addColorStop(1,T.lo);return g},lg=(x0,y0,x1,y1,a,b)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
  tail();ctx.fillStyle=lg(-46,-10,-24,16,T.hi,T.tail);ctx.fill();
- E(0,7,30,25);ctx.fillStyle=rg(-10,-6,38);ctx.fill();
- tuft();ctx.fillStyle=lg(10,-40,14,-29,T.hi,T.mid);ctx.fill();
- E(15,-13,18,18);ctx.fillStyle=rg(8,-24,26);ctx.fill();
- E(8,15,17,13,-.15);ctx.fillStyle=lg(0,4,0,28,'#fff8ea','#efd9bd');ctx.fill();
- E(-8,7,16,10.5,-.45);ctx.fillStyle=lg(-20,-2,0,18,T.wingHi,T.wing);ctx.fill();
- ctx.strokeStyle=cf(T.lo);ctx.lineWidth=1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-15,8);ctx.quadraticCurveTo(-9,12,-2,10);ctx.moveTo(-13,12);ctx.quadraticCurveTo(-8,15,-3,14);ctx.stroke();
- beak();ctx.fillStyle=lg(31,-17,31,-7,'#ffd65a','#f0962c');ctx.fill();
- E(21,-17,6,6.4);ctx.fillStyle=cf('#ffffff');ctx.fill();E(22.5,-16.2,3.7,4);ctx.fillStyle=cf('#2a1d24');ctx.fill();E(23.8,-17.8,1.3,1.3);ctx.fillStyle=cf('#ffffff');ctx.fill();
- E(15,-5,4.6,3);ctx.fillStyle=cf('rgba(255,110,120,.45)');ctx.fill();
- ctx.strokeStyle=cf('#f0962c');ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(-3,30);ctx.lineTo(-4,34);ctx.moveTo(8,30);ctx.lineTo(9,34);ctx.stroke();
- ctx.restore()}
+ ctx.strokeStyle='#e89632';ctx.lineWidth=2.8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-3,30);ctx.lineTo(-4,35);ctx.moveTo(8,30);ctx.lineTo(9,35);ctx.stroke();
+ E(0,7,30,25);ctx.fillStyle=rg(-10,-6,38);ctx.fill();tuft();ctx.fillStyle=T.mid;ctx.fill();E(15,-13,18,18);ctx.fillStyle=rg(8,-24,26);ctx.fill();
+ E(8,15,17,13,-.15);ctx.fillStyle=lg(0,4,0,28,'#fff3df','#ecd5b8');ctx.fill();E(-8,7,16,10.5,-.45);ctx.fillStyle=lg(-20,-2,0,18,T.wingHi,T.wing);ctx.fill();
+ ctx.strokeStyle=q.deep;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(-15,8);ctx.quadraticCurveTo(-9,12,-2,10);ctx.moveTo(-13,12);ctx.quadraticCurveTo(-8,15,-3,14);ctx.stroke();
+ beak();ctx.fillStyle='#fac57c';ctx.fill();ctx.fillStyle='#e89632';ctx.beginPath();ctx.moveTo(31,-12);ctx.lineTo(43,-12);ctx.lineTo(31,-7);ctx.closePath();ctx.fill();
+ E(21,-17,6,6.4);ctx.fillStyle='#fff';ctx.fill();E(22.5,-16.2,3.7,4);ctx.fillStyle='#2a1d24';ctx.fill();E(23.8,-17.8,1.3,1.3);ctx.fillStyle='#fff';ctx.fill();
+ E(15,-5,4.6,3);ctx.fillStyle='rgba(255,130,130,.4)';ctx.fill();ctx.restore()}
 let perchSvgN=0;
 function perchBirdSVG(hex,shadow,dim){if(dim){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),g=.299*c[0]+.587*c[1]+.114*c[2],h='#'+c.map(v=>Math.round(v*.55+g*.45).toString(16).padStart(2,'0')).join('');return `<g opacity=".38">${perchBirdSVG(h,false)}</g>`}
  const T=perchTones(hex),id='pb'+(perchSvgN++);
@@ -1351,7 +1280,7 @@ function QHPerch(canvas){
  function conflicts(){const bad=new Set(),b=[];marks.forEach((m,i)=>{if(m===2)b.push(i)});
   for(let a=0;a<b.length;a++)for(let c=a+1;c<b.length;c++){const i=b[a],j=b[c],ix=i%N,iy=(i/N)|0,jx=j%N,jy=(j/N)|0;
    if(ix===jx||iy===jy||reg[i]===reg[j]||(Math.abs(ix-jx)<=1&&Math.abs(iy-jy)<=1)){bad.add(i);bad.add(j)}}return bad}
- function silhouette(cx,cy,size,col,on){ctx.save();ctx.translate(cx,cy);perchBirdCanvas(ctx,size*.98,on?col:perchDim(col),on,!on);ctx.restore()}
+ function silhouette(cx,cy,size,col,on){ctx.save();ctx.translate(cx,cy);perchBirdCanvas(ctx,size*.98,perchBirdHue(col),!on);ctx.restore()}
  function bird(cx,cy,size,ink,t){// flat songbird: one tone, a softer wing, a small eye
   if(!birdPath)return;ctx.save();ctx.translate(cx,cy);const k=size/86;ctx.scale(k,k);ctx.translate(3,2);
   ctx.fillStyle=ink.ink;ctx.fill(birdPath);
@@ -1362,9 +1291,9 @@ function QHPerch(canvas){
  function draw(){cancelAnimationFrame(raf);const t=now();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);if(!reg.length||!L)return;
   const G=PERCH_GEO,p=L.p,ts=G.tile*p,tr=G.tr*p,ex=excluded(),bad=conflicts();let anim=hint.size>0;
   // white board with its tab, a whisper of shadow
-  ctx.save();ctx.shadowColor='rgba(0,0,0,.32)';ctx.shadowBlur=p*.4;ctx.shadowOffsetY=p*.08;ctx.beginPath();
+  ctx.save();for(const[bc,bo]of[[QS.BOARD_LIP,Math.min(4,p*.07)],[PERCH_BOARD,0]]){ctx.save();ctx.translate(0,bo);ctx.beginPath();
   for(const s of perchFrame(L.x0,L.y0,L.bw,L.tx0,L.tw,L.ty0,p)){if(s[0]==='M')ctx.moveTo(s[1],s[2]);else if(s[0]==='L')ctx.lineTo(s[1],s[2]);else ctx.arcTo(s[1],s[2],s[3],s[4],s[5])}
-  ctx.closePath();ctx.fillStyle=PERCH_BOARD;ctx.fill();ctx.restore();
+  ctx.closePath();ctx.fillStyle=bc;ctx.fill();ctx.restore()}ctx.restore();
   // which patches already hold a bird with no clash
   const solved=new Set();marks.forEach((m,i)=>{if(m===2&&!bad.has(i))solved.add(reg[i])});
   solved.forEach(g=>{if(!wasSolved.has(g))solvedT[g]=t});wasSolved=solved;
@@ -1377,31 +1306,32 @@ function QHPerch(canvas){
   // tiles
   for(let i=0;i<N*N;i++){const cx=i%N,cy=(i/N)|0,c=cols[reg[i]],ink=inks[reg[i]],m=marks[i];let x=L.gx+cx*p,y=L.gy+cy*p,s=ts;
    if(winT>=0){const q=(t-winT-(cx+cy)*55)/420;if(q>0&&q<1){const k=Math.sin(q*Math.PI)*.025;x-=s*k/2;y-=s*k/2;s*=1+k;anim=true}}
-   rr(x,y,s,s,tr);ctx.fillStyle=c;ctx.fill();
+   // flat tiles, full colour, whether or not a bird stands on them. A wrong try has no frame: its whole tile turns wine red for a
+   // moment and the bird shakes its head, and the bird it clashes with hops on a tile that blushes with it
+   let q0=0;if(wrongI>=0&&t-wrongT<700){const q=(t-wrongT)/700,f=q<.5?1:2-2*q;if(wrongI===i)q0=f;else if(m===2&&bad.has(i))q0=.85*f;anim=true}else if(m===2&&bad.has(i))q0=.62;
+   ctx.fillStyle=q0?mixHex(c,'#7a1f35',q0):c;QS.rr(ctx,x,y,s,s,tr*1.25);ctx.fill();
+   if(m===2){ctx.fillStyle=q0?mixHex(perchShade(c),'#5c1527',q0):perchShade(c);ctx.beginPath();ctx.ellipse(x+s*.52,y+s*.862,s*.30,s*.055,0,0,7);ctx.fill()}
    const mx=x+s/2,my=y+s/2;
-   if(hint.has(i)){const k=.5+.5*Math.sin(t/190);ctx.save();ctx.lineWidth=Math.max(3,p*.075);ctx.strokeStyle=`rgba(255,255,255,${.78+.17*k})`;rr(x+s*.1,y+s*.1,s*.8,s*.8,tr*.8);ctx.stroke();ctx.restore()}
-   else if(hint2.has(i)){ctx.save();{const w=s*.76,r=tr*.7,per=4*(w-2*r)+2*Math.PI*r,n=Math.max(8,Math.round(per/(p*.15)));ctx.setLineDash([per/n*.6,per/n*.4]);ctx.lineDashOffset=per/n*.3}ctx.lineWidth=Math.max(1.3,p*.035);ctx.strokeStyle='rgba(255,255,255,.95)';rr(x+s*.12,y+s*.12,s*.76,s*.76,tr*.7);ctx.stroke();ctx.restore()}
+   if(hint.has(i)){const k=.5+.5*Math.sin(t/190);ctx.save();ctx.lineWidth=Math.max(3,p*.075);ctx.strokeStyle=`rgba(255,243,223,${.8+.2*k})`;rr(x+s*.13,y+s*.13,s*.74,s*.74,tr*.8);ctx.stroke();ctx.restore()}
+   else if(hint2.has(i)){ctx.save();{const w=s*.72,r=tr*.7,per=4*(w-2*r)+2*Math.PI*r,n=Math.max(8,Math.round(per/(p*.15)));ctx.setLineDash([per/n*.6,per/n*.4]);ctx.lineDashOffset=per/n*.3}ctx.lineWidth=Math.max(1.5,p*.04);ctx.strokeStyle='rgba(255,243,223,.95)';rr(x+s*.14,y+s*.14,s*.72,s*.72,tr*.7);ctx.stroke();ctx.restore()}
    const fade=winT>=0?Math.max(0,1-(t-winT)/450):1;
-   if(fade>0&&m===1){ctx.save();ctx.globalAlpha=fade;const d=s*.18,lw=Math.max(2.6,p*.1);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx-d,my-d);ctx.lineTo(mx+d,my+d);ctx.moveTo(mx+d,my-d);ctx.lineTo(mx-d,my+d);
-    ctx.strokeStyle='rgba(20,40,45,.34)';ctx.lineWidth=lw+Math.max(2,p*.035);ctx.stroke();ctx.strokeStyle='#ffffff';ctx.lineWidth=lw;ctx.stroke();ctx.restore()}
-   else if(fade>0&&m!==2&&ex[i]){ctx.save();ctx.globalAlpha=fade*.5;ctx.fillStyle=ink.mark;ctx.beginPath();ctx.arc(mx,my,p*.048,0,7);ctx.fill();ctx.restore()}
-   if(wrongI===i&&t-wrongT<700){const q=(t-wrongT)/700,a=q<.36?.82:.82*(1-(q-.36)/.64);ctx.save();rr(x,y,s,s,tr);ctx.fillStyle=`rgba(214,38,72,${a})`;ctx.fill();const lw=Math.max(3,p*.075),e=lw/2-.6;ctx.strokeStyle="#ff4d6d";ctx.lineWidth=lw;rr(x+e,y+e,s-2*e,s-2*e,Math.max(1,tr-e));ctx.stroke();ctx.restore();anim=true}
-   if(m===2&&bad.has(i)){ctx.save();const lw=Math.max(2.5,p*.05),e=lw/2-.6;ctx.strokeStyle='#e5484d';ctx.lineWidth=lw;rr(x+e,y+e,s-2*e,s-2*e,Math.max(1,tr-e));ctx.stroke();ctx.restore()}}
+   if(fade>0&&m===1){ctx.save();ctx.globalAlpha=fade;const d=s*.18,lw=Math.max(3,p*.115);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx-d,my-d);ctx.lineTo(mx+d,my+d);ctx.moveTo(mx+d,my-d);ctx.lineTo(mx-d,my+d);
+    ctx.strokeStyle=perchX(c);ctx.lineWidth=lw;ctx.stroke();ctx.restore()}
+   else if(fade>0&&m!==2&&ex[i]){ctx.save();ctx.globalAlpha=fade*.85;ctx.fillStyle=perchRim(c);ctx.beginPath();ctx.arc(mx,my,p*.048,0,7);ctx.fill();ctx.restore()}
+   }
   // birds
   marks.forEach((m,i)=>{if(m!==2)return;const cx=i%N,cy=(i/N)|0,x=L.gx+cx*p+ts/2,y=L.gy+cy*p+ts/2,ink=inks[reg[i]];let dy=0,sc=1;
    const b0=birdT[i];if(b0&&t-b0<280){const q=(t-b0)/280;sc=.55+.45*Math.sin(q*Math.PI/2)+.1*Math.sin(q*Math.PI);anim=true}
    if(rightI===i&&t-rightT<380){const q=(t-rightT)/380;sc*=1+.05*Math.sin(q*Math.PI);anim=true}
    if(winT>=0){const q=(t-winT-(cx+cy)*90)/520;if(q>0&&q<3){dy=-Math.abs(Math.sin(q*Math.PI))*p*.13;anim=true;}}
-   let sx=0;if(wrongI===i&&t-wrongT<420){sx=Math.sin((t-wrongT)/420*Math.PI*6)*p*.09;anim=true}if(shakeI===i&&t-shakeT<360){sx=Math.sin((t-shakeT)/360*Math.PI*5)*p*.07;anim=true}
-   ctx.save();ctx.translate(x+sx,y+dy);ctx.scale(sc,sc);perchBirdCanvas(ctx,ts*.8,cols[reg[i]]);ctx.restore()});
+   let sx=0;if(wrongI===i&&t-wrongT<420){sx=Math.sin((t-wrongT)/420*Math.PI*6)*p*.09;anim=true}else if(wrongI>=0&&t-wrongT<420&&bad.has(i)){const q=(t-wrongT)/420;dy=-Math.abs(Math.sin(q*Math.PI*2))*p*.1;anim=true}if(shakeI===i&&t-shakeT<360){sx=Math.sin((t-shakeT)/360*Math.PI*5)*p*.07;anim=true}
+   ctx.save();ctx.translate(x+sx,y+dy);ctx.scale(sc,sc);ctx.translate(0,ts*.045);perchBirdCanvas(ctx,ts*.9,bad.has(i)&&QS.toLch(cols[reg[i]])[0]>.72?cols[reg[i]]:perchBirdHue(cols[reg[i]]));ctx.restore()});
   if(rightI>=0&&t-rightT<900){const q=(t-rightT)/900,cx=rightI%N,cy=(rightI/N)|0,x=L.gx+cx*p+ts/2,y=L.gy+cy*p+ts/2;ctx.save();
-   // a soft ring that grows out of the tile
-   ctx.globalAlpha=(1-q)*.9;ctx.strokeStyle='#bff5c8';ctx.lineWidth=Math.max(2,p*.06)*(1-q*.6);rr(x-ts/2-q*p*.22,y-ts/2-q*p*.22,ts+q*p*.44,ts+q*p*.44,PERCH_GEO.tr*p+q*p*.2);ctx.stroke();
    // little sparkles
-   for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.4,r=ts*(.45+q*.35);ctx.globalAlpha=(1-q);ctx.fillStyle=k%2?'#ffe48a':'#ffffff';ctx.beginPath();ctx.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,p*.035*(1-q*.5),0,7);ctx.fill()}
+   for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.4,r=ts*(.45+q*.35);ctx.globalAlpha=(1-q);ctx.fillStyle=k%2?'#fac57c':'#fff3df';ctx.beginPath();ctx.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,p*.035*(1-q*.5),0,7);ctx.fill()}
    // a green tick badge in the corner
    const bq=Math.min(1,q*4),bs=p*.15*(q<.25?.6+.4*bq+.15*Math.sin(bq*Math.PI):1),bx=x-ts*.33,by=y-ts*.33;ctx.globalAlpha=q<.7?1:(1-q)/.3;
-   ctx.fillStyle='#2fbf71';ctx.beginPath();ctx.arc(bx,by,bs,0,7);ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,bs*.3);ctx.lineCap='round';ctx.lineJoin='round';
+   ctx.fillStyle='#1c7a73';ctx.beginPath();ctx.arc(bx,by,bs,0,7);ctx.fill();ctx.strokeStyle='#ffffff';ctx.lineWidth=Math.max(1.5,bs*.3);ctx.lineCap='round';ctx.lineJoin='round';
    ctx.beginPath();ctx.moveTo(bx-bs*.45,by+bs*.02);ctx.lineTo(bx-bs*.1,by+bs*.38);ctx.lineTo(bx+bs*.5,by-bs*.36);ctx.stroke();ctx.restore();anim=true}
   if(winT>=0&&t-winT<4200)anim=true;
   if(anim)raf=requestAnimationFrame(draw)}
@@ -1474,7 +1404,7 @@ $('#sHome').onclick=()=>{$('#sheet').hidden=true;location.hash=''};
 
 /* ---------- routing ---------- */
 // games wearing the poster look of the home screen
-const POSTER=['pour','perch'];
+const POSTER=['pour','perch','inlay'];
 let view='hub';
 function route(){const h=location.hash.slice(1);view=h==='pour'||h==='inlay'||h==='perch'?h:'hub';document.documentElement.dataset.view=view;document.documentElement.classList.toggle('po',POSTER.includes(view));$('#hub').hidden=view!=='hub';$('#pour').hidden=view!=='pour';$('#inlay').hidden=view!=='inlay';$('#perch').hidden=view!=='perch';$('#sheet').hidden=true;
  if(view==='hub')hub();if(view==='pour')pourOpen();if(view==='inlay')inlayOpen();if(view==='perch')perchOpen()}
@@ -1543,15 +1473,20 @@ function qhHome(o){const{W,H,T,B,games}=o,C=HUBC,r=v=>Math.round(v*10)/10,n=game
 function hubPour({x1,W,y,h,k,C,head,T,am,surf,at}){const r=v=>Math.round(v*10)/10,TW=Math.min(66,Math.max(36,head*.275)),TH=TW*3.4,rot=60,P=C.pour;
  // the lower lip, where the liquid leaves; the closed end runs off the top right corner
  const lipX=x1-TW*2.2,lipY=T+head*.55,tf=`translate(${r(lipX)} ${r(lipY)}) rotate(${180+rot})`;
- const body=i=>`M${i} 0V${r(TH-TW/2)}A${r(TW/2-i)} ${r(TW/2-i)} 0 0 0 ${r(TW-i)} ${r(TH-TW/2)}V0Z`;
- let over=`<defs><clipPath id="hpC"><path d="${body(4)}" transform="${tf}"/></clipPath><clipPath id="hpS"><path d="${surf}"/></clipPath><linearGradient id="hpG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".3" stop-color="#fff" stop-opacity=".04"/><stop offset=".75" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient><linearGradient id="hpK" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9794a"/><stop offset=".32" stop-color="#d79c69"/><stop offset="1" stop-color="#94592f"/></linearGradient><linearGradient id="hpP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.top}" stop-opacity=".85"/><stop offset="1" stop-color="${P.top}" stop-opacity="0"/></linearGradient></defs>`;
- const lv=lipY-TW*.1,sw=TW*.2,sx=lipX-TW*.23,sy=at(sx)+2;
- over+=`<g clip-path="url(#hpC)"><rect width="${W}" height="${r(lv+500)}" fill="#0b1f29" opacity=".3"/><rect y="${r(lv-TW*1.12)}" width="${W}" height="500" fill="${C.perch.base}"/><rect y="${r(lv-TW*.72)}" width="${W}" height="500" fill="${C.inlay.base}"/><rect y="${r(lv-TW*.32)}" width="${W}" height="500" fill="${P.top}"/></g>`;
- over+=`<g transform="${tf}"><path d="${body(0)}" fill="url(#hpG)" stroke="#e6fbfb" stroke-opacity=".75" stroke-width="2.4"/><rect x="-4" y="-4" width="${r(TW+8)}" height="8" rx="4" fill="#e6fbfb"/><rect x="${r(TW-15)}" y="${r(TW*.35)}" width="5.5" height="${r(TH*.46)}" rx="2.7" fill="#fff" opacity=".45"/></g>`;
- // stream: leaves across the lower part of the mouth, covering the rim there, and narrows into a straight fall
- const a=rot*Math.PI/180,rim=(u,o)=>[r(lipX-Math.cos(a)*u-Math.sin(a)*o),r(lipY-Math.sin(a)*u+Math.cos(a)*o)],fy=lipY+TW*.52;// rim(u,o): u up the rim from the lower lip, o outwards
- over+=`<path d="M${rim(TW*.3,-4.6)}C${rim(TW*.31,TW*.1)} ${r(sx-sw/2)} ${r(lipY-TW*.02)} ${r(sx-sw/2)} ${r(fy)}V${r(sy+80)}H${r(sx+sw/2)}V${r(fy)}C${r(sx+sw/2)} ${r(lipY+TW*.26)} ${rim(TW*.02,TW*.12)} ${rim(TW*.03,-4.6)}Z" fill="${P.top}"/>`;
+ // the same round tube as in the game (QHTube in pour2d.js), seen by the same camera
+ let D='';const f2=v=>Math.round(v*100)/100,mx=lipX-TW*.25,my=lipY-TW*.414,pt=(a,b)=>f2(mx+a*TW)+' '+f2(my+b*TW),rec={beginPath(){D=''},moveTo(a,b){D+='M'+pt(a,b)},lineTo(a,b){D+='L'+pt(a,b)},closePath(){D+='Z'},arc(a,b,q,t0,t1){let e=t1;while(e<t0)e+=Math.PI*2;for(let i=0;i<=26;i++){const t=t0+(e-t0)*i/26;this.lineTo(a+q*Math.cos(t),b+q*Math.sin(t))}}};
+ const tb=QHTube(rec,()=>({HIN:3.35,RIN:.45,RL:.438})),Q=tb.set(120*Math.PI/180,.3),RO=.555,LIP=.1,path=(fn,a)=>{fn();return`<path d="${D}" ${a}/>`};
+ const side=(id,q,st)=>{const A=tb.at3(0,q,Math.PI),B=tb.at3(0,q,0),[a,b]=pt(...A).split(' '),[c,d]=pt(...B).split(' ');return`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${a}" y1="${b}" x2="${c}" y2="${d}">${st.map(([o,k,p])=>`<stop offset="${o}" stop-color="${k}" stop-opacity="${p==null?1:p}"/>`).join('')}</linearGradient>`};
+ tb.body(.438);const inner=D;
+ let over=`<defs><clipPath id="hpC"><path d="${inner}"/></clipPath><clipPath id="hpS"><path d="${surf}"/></clipPath>${side('hpG',.44,[[0,'#0b1f29',.36],[.45,'#0b1f29',0],[.68,'#fff3df',.17],[.84,'#fff3df',.05],[1,'#0b1f29',.2]])}${side('hpR',RO,[[0,'#8fb0b6'],[.4,'#b9d3d7'],[.7,'#e3f3f4'],[1,'#a9c9ce']])}<linearGradient id="hpK" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9794a"/><stop offset=".32" stop-color="#d79c69"/><stop offset="1" stop-color="#94592f"/></linearGradient><linearGradient id="hpP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.top}" stop-opacity=".85"/><stop offset="1" stop-color="${P.top}" stop-opacity="0"/></linearGradient></defs>`;
+ const sw=TW*.2,sx=lipX-TW*.23,sy=at(sx)+2;
+ // the stream leaves from behind the lip and narrows into a straight fall
+ const fy=lipY+TW*.52;over+=`<path d="M${r(lipX-TW*.13)} ${r(lipY-TW*.17)}C${r(lipX-TW*.2)} ${r(lipY-TW*.12)} ${r(sx-sw/2)} ${r(lipY+TW*.06)} ${r(sx-sw/2)} ${r(fy)}V${r(sy+80)}H${r(sx+sw/2)}V${r(fy)}C${r(sx+sw/2)} ${r(lipY+TW*.24)} ${r(lipX-TW*.04)} ${r(lipY+TW*.05)} ${r(lipX-TW*.01)} ${r(lipY-TW*.02)}Z" fill="${P.top}"/>`;
  over+=`<path d="M${r(sx-sw*.14)} ${r(lipY+TW*.6)}V${r(sy-sw*1.1)}" stroke="#d8fff4" stroke-opacity=".5" stroke-width="${r(sw*.17)}" stroke-linecap="round"/>`;
+ over+=path(()=>tb.ring(-LIP,RO),'fill="#9dbcc2"')+`<path d="${inner}" fill="#0b1f29" fill-opacity=".45"/><g clip-path="url(#hpC)"><path d="${inner}" fill="#d6f0f4" fill-opacity=".08"/>`;
+ const L3=[[.84,C.perch.base],[.425,C.inlay.base],[.006,P.top]].map(([Y,c])=>[tb.plane(Y),c]);L3.forEach(([e,c])=>{over+=path(()=>tb.under(e.f),`fill="${c}"`)});
+ over+=path(()=>tb.under(L3[0][0].f),'fill="url(#hpG)"')+path(()=>{rec.beginPath();tb.poly(L3[0][0].f.concat(L3[0][0].b.slice().reverse()))},`fill="${C.perch.top}"`)+'</g>';
+ over+=path(()=>tb.body(.5,-LIP-.03,true),`fill="none" stroke="#d6eef1" stroke-opacity=".7" stroke-width="${r(TW*.034)}"`)+path(()=>{rec.beginPath();tb.poly(tb.arcP(-.42,.5,Math.PI*.3,Math.PI*.2,6).concat(tb.arcP(-2.5,.5,Math.PI*.2,Math.PI*.3,6)))},'fill="#fff" fill-opacity=".16"')+path(()=>tb.band(0,RO,-LIP,RO),'fill="url(#hpR)"');
  // rings on the surface only, a pale plume below it, and air bubbles on their way up
  let lay=`<g clip-path="url(#hpS)">`;[[2.7,.6],[4.3,.32]].forEach(([m,o])=>lay+=`<ellipse cx="${r(sx)}" cy="${r(sy+sw*.35)}" rx="${r(sw*m)}" ry="${r(sw*m*.2)}" fill="none" stroke="#c9fff0" stroke-opacity="${o}" stroke-width="2"/>`);
  lay+=`<path d="M${r(sx-sw*.9)} ${r(sy)}Q${r(sx-sw*.6)} ${r(y+h*.4)} ${r(sx-sw*2.1)} ${r(y+h*.8)}H${r(sx+sw*2.1)}Q${r(sx+sw*.6)} ${r(y+h*.4)} ${r(sx+sw*.9)} ${r(sy)}Z" fill="url(#hpP)" opacity=".55"/></g>`;
@@ -1595,7 +1530,7 @@ const diffKey=(game,L)=>game+'v3:'+L+(game==='i'&&S.inlay.cur&&S.inlay.cur.level
 function diffFor(game,L){S.diffs=S.diffs||{};const k=diffKey(game,L);if(S.diffs[k]!=null)return S.diffs[k];
  let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i'){const sm=!!(S.inlay.cur&&S.inlay.cur.level===L&&S.inlay.cur.sz==='s');d=inlayDiff(picture(L,sm),iMake(L,sm))}else d=perchDiff(perchSize(L));
  S.diffs[k]=d;const ks=Object.keys(S.diffs);if(ks.length>60)delete S.diffs[ks[0]];return d}
-const VERSION='2026.12.30-g';
+const VERSION='2026.12.30-h';
 const GAMES=[{id:'pour',name:'Pour',go:'goPour',key:'p'},{id:'inlay',name:'Inlay',go:'goInlay',key:'i'},{id:'perch',name:'Perch',go:'goPerch',key:'r'}];
 let hubRose=false;
 // draw the home screen for the space there is; difficulties not worked out yet are filled in afterwards
@@ -1857,15 +1792,9 @@ document.querySelectorAll('canvas.gl').forEach(c=>{c.addEventListener('touchend'
 {let lastT=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lastT<350&&!e.target.closest('input,textarea'))e.preventDefault();lastT=n},{passive:false})}
 const ro=new ResizeObserver(()=>{if(view==='pour')pSize();if(view==='inlay')iSize();if(view==='perch')prSize()});ro.observe($('#pStage'));ro.observe($('#iStage'));ro.observe($('#rStage'));
 new ResizeObserver(()=>{if(view==='hub')hubPaint()}).observe($('#hub'));
-let gl3d=false;
-function init3d(){if(gl3d||!window.__QH3D)return;gl3d=true;
- try{PV=window.__QH3D.pourView(pCanvas);$('#pStage').classList.add('ready')}
- catch(e){document.querySelectorAll('.load').forEach(l=>l.textContent='This device could not start the 3D view. Try reopening the page.');return}
- if(view==='pour')pBuild()}
-addEventListener('qh3d',init3d);
+try{PV=QHPour2D(pCanvas);$('#pStage').classList.add('ready')}catch(e){}
 try{IV=QHInlay2D(iCanvas);$('#iStage').classList.add('ready')}catch(e){}
-setTimeout(()=>{if(!gl3d)document.querySelectorAll('.load').forEach(l=>l.textContent='Still loading. The games need a connection the first time.')},9000);
-syncSound();route();init3d();
+syncSound();route();
 (async()=>{try{if(!window.claude||!window.claude.use)return;const db=await window.claude.use('db');const u=await window.claude.use('user');if(!db||!u)return;const id=await u.id();if(!id)return;
  dbDoc=db.doc('data/users/'+id+'/progress');
  const snap=await Promise.race([dbDoc.get(),new Promise((_,rej)=>setTimeout(()=>rej('timeout'),10000))]);
@@ -1875,12 +1804,6 @@ syncSound();route();init3d();
  else if(snap.metadata&&snap.metadata.fromCache)return;
  dbReady=true;dbDirty=true;push()}catch(e){}})();
 }
-</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
-<script type="module">
-import * as THREE from 'three';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-window.__QH3D=QH3D(THREE,RoomEnvironment);dispatchEvent(new Event('qh3d'));
 </script>
 <script>if('serviceWorker' in navigator){let had=!!navigator.serviceWorker.controller,done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;location.reload()}had=true});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{}))}</script>
 </body>
