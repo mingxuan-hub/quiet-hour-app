@@ -1475,16 +1475,17 @@ function qhHome(o){const{W,H,T,B,games}=o,C=HUBC,r=v=>Math.round(v*10)/10,n=game
  
  games.forEach((g,i)=>{const y=top(i),c=C[g.id],ls=46*k,pk=low?.82:Math.max(.92,Math.min(1.02,k)),ph=38*pk,pf=15.5*pk,cw=(t,f)=>[...t].reduce((a,ch)=>a+(ch===' '?.25:ch==='l'?.26:ch==='1'?.42:/\d/.test(ch)?.6:.57),0)*f;
   bands.push({id:g.id,y:r(y-am*.4),h:r(i===n-1?H-y+am*.4:lh),up:i?0:r(head-am*.4),upX:r((x=>x/W*100)(R-Math.min(66,Math.max(36,head*.275))*2.9))});
-  s+=`<g class="lay l_${g.id}"><path d="${wave(y-am*.55,i,1)}" fill="${c.top}"/>`;
   const surf=wave(y+am*.35,i,.72),at=x=>waveAt(y+am*.35,i,.72,x),art=ART[g.id]({x1:R,W,y,h:lh,k,C,head,T,am,surf,at});
+  s+=(art.over||'')+`<g class="lay l_${g.id}"><path d="${wave(y-am*.55,i,1)}" fill="${c.top}"/>`;
   s+=(art.sunk||'')+`<path d="${surf}" fill="url(#h_${g.id})"/>`+art.lay;
   // name, then level button with the difficulty beside it
   const gap=(low?14:18)*k,bh=ls*.7+gap+ph,by=y+am*.5+(lh-bh)/2+ls*.7-2*k,lt='Level '+g.level,pt=pf*.62,pw=cw(lt,pf)+28*pk+pt+pf*.45;
   const py=by+gap,dark=g.id==='perch',tx=dark?C.ink:C.cream;
   s+=word(g.name,L,by,ls,tx);
   s+=`<g class="hp"><rect x="${r(L)}" y="${r(py)}" width="${r(pw)}" height="${r(ph)}" rx="${r(ph/2)}" fill="${C.cream}"/><path d="M${r(L+(pw-cw(lt,pf)-pt-pf*.45)/2)} ${r(py+ph/2-pt*.56)}l${r(pt)} ${r(pt*.56)}l${r(-pt)} ${r(pt*.56)}Z" fill="${C.ink}" stroke="${C.ink}" stroke-width="2" stroke-linejoin="round"/><text x="${r(L+(pw+cw(lt,pf)+pt+pf*.45)/2-cw(lt,pf)/2)}" y="${r(py+ph/2+pf*.35)}" text-anchor="middle" font-size="${r(pf)}" font-weight="800" fill="${C.ink}">${lt}</text></g>`;
-  s+=`<text data-diff="${g.id}" x="${r(L+pw+10)}" y="${r(py+ph/2+pf*.35)}" font-size="${r(pf)}" font-weight="700" fill="${tx}">${g.diff||''}</text><path class="hl" d="${wave(y-am*.55,i,1)}" fill="#fff" opacity="0"/></g>`+(art.over||'')});
- s+=`<text x="${r(L)}" y="${r(H-Math.max(B,10)-4)}" font-size="12" font-weight="600" fill="${C.ink2}">Version ${o.ver}</text>`;
+  s+=`<text data-diff="${g.id}" x="${r(L+pw+10)}" y="${r(py+ph/2+pf*.35)}" font-size="${r(pf)}" font-weight="700" fill="${tx}">${g.diff||''}</text><path class="hl" d="${wave(y-am*.55,i,1)}" fill="#fff" opacity="0"/>`;
+  if(i===n-1)s+=`<text x="${r(L)}" y="${r(H-Math.max(B,10)-4)}" font-size="12" font-weight="600" fill="${C.ink2}">Version ${o.ver}</text>`;
+  s+='</g>'});
  return{svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Figtree,ui-rounded,system-ui,sans-serif" aria-hidden="true"><defs>${d}</defs>${s}</svg>`,bands}}
 // a tipped tube, holding the three colours of the screen, fills the first layer
 function hubPour({x1,W,y,h,k,C,head,T,am,surf,at}){const r=v=>Math.round(v*10)/10,TW=Math.min(66,Math.max(36,head*.275)),TH=TW*3.4,rot=60,P=C.pour;
@@ -1497,12 +1498,13 @@ function hubPour({x1,W,y,h,k,C,head,T,am,surf,at}){const r=v=>Math.round(v*10)/1
  over+=`<g transform="${tf}"><path d="${body(0)}" fill="url(#hpG)" stroke="#e6fbfb" stroke-opacity=".75" stroke-width="2.4"/><rect x="-4" y="-4" width="${r(TW+8)}" height="8" rx="4" fill="#e6fbfb"/><rect x="${r(TW-15)}" y="${r(TW*.35)}" width="5.5" height="${r(TH*.46)}" rx="2.7" fill="#fff" opacity=".45"/></g>`;
  // stream: leaves across the lower part of the mouth, covering the rim there, and narrows into a straight fall
  const a=rot*Math.PI/180,rim=(u,o)=>[r(lipX-Math.cos(a)*u-Math.sin(a)*o),r(lipY-Math.sin(a)*u+Math.cos(a)*o)],fy=lipY+TW*.52;// rim(u,o): u up the rim from the lower lip, o outwards
- over+=`<path d="M${rim(TW*.3,-4.6)}C${rim(TW*.31,TW*.1)} ${r(sx-sw/2)} ${r(lipY-TW*.02)} ${r(sx-sw/2)} ${r(fy)}V${r(sy)}H${r(sx+sw/2)}V${r(fy)}C${r(sx+sw/2)} ${r(lipY+TW*.26)} ${rim(TW*.02,TW*.12)} ${rim(TW*.03,-4.6)}Z" fill="${P.top}"/><ellipse cx="${r(sx)}" cy="${r(sy+1.5)}" rx="${r(sw*1.25)}" ry="${r(sw*.3)}" fill="${P.top}"/>`;
+ over+=`<path d="M${rim(TW*.3,-4.6)}C${rim(TW*.31,TW*.1)} ${r(sx-sw/2)} ${r(lipY-TW*.02)} ${r(sx-sw/2)} ${r(fy)}V${r(sy+80)}H${r(sx+sw/2)}V${r(fy)}C${r(sx+sw/2)} ${r(lipY+TW*.26)} ${rim(TW*.02,TW*.12)} ${rim(TW*.03,-4.6)}Z" fill="${P.top}"/>`;
  over+=`<path d="M${r(sx-sw*.14)} ${r(lipY+TW*.6)}V${r(sy-sw*1.1)}" stroke="#d8fff4" stroke-opacity=".5" stroke-width="${r(sw*.17)}" stroke-linecap="round"/>`;
  // rings on the surface only, a pale plume below it, and air bubbles on their way up
  let lay=`<g clip-path="url(#hpS)">`;[[2.7,.6],[4.3,.32]].forEach(([m,o])=>lay+=`<ellipse cx="${r(sx)}" cy="${r(sy+sw*.35)}" rx="${r(sw*m)}" ry="${r(sw*m*.2)}" fill="none" stroke="#c9fff0" stroke-opacity="${o}" stroke-width="2"/>`);
  lay+=`<path d="M${r(sx-sw*.9)} ${r(sy)}Q${r(sx-sw*.6)} ${r(y+h*.4)} ${r(sx-sw*2.1)} ${r(y+h*.8)}H${r(sx+sw*2.1)}Q${r(sx+sw*.6)} ${r(y+h*.4)} ${r(sx+sw*.9)} ${r(sy)}Z" fill="url(#hpP)" opacity=".55"/></g>`;
  [[-.2,.62,6],[.08,.5,10],[.62,.72,17],[1.12,.44,12],[1.5,.7,6],[-.02,.8,4]].forEach(([dx,dy,q])=>{const X=r(sx+TW*dx),Y=r(y+h*dy),u=r(q*k);lay+=`<circle cx="${X}" cy="${Y}" r="${u}" fill="#8fe0cd" fill-opacity=".3"/><path d="M${r(X-u*.62)} ${r(Y-u*.1)}A${r(u*.63)} ${r(u*.63)} 0 0 1 ${r(X-u*.1)} ${r(Y-u*.62)}" stroke="#effffa" stroke-opacity=".9" stroke-width="${r(Math.max(1.3,u*.16))}" stroke-linecap="round" fill="none"/>`});
+ lay+=`<ellipse cx="${r(sx)}" cy="${r(sy+1.5)}" rx="${r(sw*1.25)}" ry="${r(sw*.3)}" fill="${P.top}"/>`;
  // the tube's cork floats beside it, its lower part under the surface
  const cw=r(TW*.62),ch=r(TW*.62),cx=r(x1-TW*.6),wy=at(cx),cy=r(wy-ch*.06);
  const sunk=`<g transform="translate(${cx} ${cy}) rotate(-13)"><path d="M${r(-cw/2)} ${r(-ch*.5)}L${r(-cw*.41)} ${r(ch*.4)}Q0 ${r(ch*.6)} ${r(cw*.41)} ${r(ch*.4)}L${r(cw/2)} ${r(-ch*.5)}Z" fill="url(#hpK)"/><ellipse cx="0" cy="${r(-ch*.5)}" rx="${r(cw/2)}" ry="${r(ch*.17)}" fill="#ecbf90"/><circle cx="${r(-cw*.2)}" cy="${r(-ch*.12)}" r="1.5" fill="#8a5530"/><circle cx="${r(cw*.12)}" cy="${r(-ch*.02)}" r="1.2" fill="#8a5530"/></g>`;
@@ -1541,7 +1543,7 @@ const diffKey=(game,L)=>game+'v3:'+L+(game==='i'&&S.inlay.cur&&S.inlay.cur.level
 function diffFor(game,L){S.diffs=S.diffs||{};const k=diffKey(game,L);if(S.diffs[k]!=null)return S.diffs[k];
  let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i'){const sm=!!(S.inlay.cur&&S.inlay.cur.level===L&&S.inlay.cur.sz==='s');d=inlayDiff(picture(L,sm),iMake(L,sm))}else d=perchDiff(perchSize(L));
  S.diffs[k]=d;const ks=Object.keys(S.diffs);if(ks.length>60)delete S.diffs[ks[0]];return d}
-const VERSION='2026.12.30-b';
+const VERSION='2026.12.30-c';
 const GAMES=[{id:'pour',name:'Pour',go:'goPour',key:'p'},{id:'inlay',name:'Inlay',go:'goInlay',key:'i'},{id:'perch',name:'Perch',go:'goPerch',key:'r'}];
 let hubRose=false;
 // draw the home screen for the space there is; difficulties not worked out yet are filled in afterwards
