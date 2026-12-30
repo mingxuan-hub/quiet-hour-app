@@ -1038,7 +1038,7 @@ function QHInlay2D(canvas){
   for(let i=0;i<N;i++){const h=hx(pal[targets[i]]);im.data[i*4]=h[0];im.data[i*4+1]=h[1];im.data[i*4+2]=h[2];im.data[i*4+3]=255}g.putImageData(im,0,0);groutImg=c}
  function drawGrout(g,x,y,w,h){if(!groutImg)return;g.save();g.imageSmoothingEnabled=false;g.drawImage(groutImg,0,0,GW,GH,x,y,w,h);g.restore()}
  const hov=new Map(),hint=new Set(),flights=[],sprites=new Map(),ver=new Map();
- let zAnim=null,gest=false,snap=null,snapS=1,raf=0,winT=-1,shakeW=null,shakeT=0;
+ let zAnim=null,pz=null,gest=false,snap=null,snapS=1,raf=0,winT=-1,shakeW=null,shakeT=0;
  // flash sweep: each cell gets a start time; a quick bright pulse runs from the top left to the bottom right
  let flashAt=new Float64Array(0),flashEnd=0;const FL=220;
  // how strongly a colour brightens: light colours less (so they don't wash to white), dark colours more
@@ -1123,7 +1123,9 @@ function QHInlay2D(canvas){
   const cb=cs*Z,vis=([x,y])=>x>ox-cb&&x<ox+bw&&y>oy-cb&&y<oy+bh;
   ctx.save();rr(ctx,ox,oy,bw,bh,Z>1?cs*.22:0);ctx.clip();
   const lifted=[];
-  if(gest&&snap){const k=snapS*dpr;ctx.drawImage(snap,panX/Z*k,panY/Z*k,bw/Z*k,bh/Z*k,ox,oy,bw,bh)}else{
+  if(gest&&snap){const k=snapS*dpr;ctx.drawImage(snap,panX/Z*k,panY/Z*k,bw/Z*k,bh/Z*k,ox,oy,bw,bh);
+   // picked-up gems stay up while the board is zoomed or dragged, so nothing pops when the fingers let go
+   for(let i=0;i<N;i++){const c=cells[i],h=hov.get('c'+i);if(c.g==null||(h==null&&!hint.has(i)))continue;const[x,y]=cellXY(i);if(vis([x,y]))lifted.push({kind:c.g===c.t?'set':'gem',ci:c.g,x,y,h:h||0,hint:hint.has(i),i:h!=null?i:null,size:cb})}}else{
   // grout: every cell shows its target colour
   drawGrout(ctx,ox-panX,oy-panY,GW*cb,GH*cb);
   // cells
@@ -1229,6 +1231,10 @@ function QHInlay2D(canvas){
   zoomLevel(){return Z},
   zoomAt(f,x,y){if(f<1)f=Math.pow(f,1.35);// pinching in shrinks a little faster, so the whole picture is easy to get back to
    const nz=Math.max(1,Math.min(4,Z*f));if(nz===Z)return;const u=(x-ox+panX)/Z,v=(y-oy+panY)/Z;Z=nz;panX=u*Z-(x-ox);panY=v*Z-(y-oy);clampPan();kick()},
+  // a pinch is worked out from where it began: r is the finger spread now against the spread then, x and y the middle of the fingers.
+  // closing the fingers counts for more, so the whole picture is easy to get back to while they are still down
+  pinchStart(x,y){pz={Z,u:(x-ox+panX)/Z,v:(y-oy+panY)/Z}},
+  pinch(r,x,y){if(!pz||zAnim)return;const nz=Math.max(1,Math.min(4,pz.Z*(r<1?Math.pow(r,1.6):r)));Z=nz<1.002?1:nz;panX=pz.u*Z-(x-ox);panY=pz.v*Z-(y-oy);clampPan();kick()},
   panBy(dx,dy){if(Z<=1.001)return;panX-=dx;panY-=dy;clampPan();kick()},
   gesture(on){if(on&&!gest){gest=true;try{makeSnap()}catch(e){snap=null}}else if(!on&&gest){gest=false;snap=null;kick()}},
   resetZoom(){Z=1;panX=0;panY=0;draw()},
@@ -1589,7 +1595,7 @@ const diffKey=(game,L)=>game+'v3:'+L+(game==='i'&&S.inlay.cur&&S.inlay.cur.level
 function diffFor(game,L){S.diffs=S.diffs||{};const k=diffKey(game,L);if(S.diffs[k]!=null)return S.diffs[k];
  let d;if(game==='p')d=pourDiff(makeLevel(L));else if(game==='i'){const sm=!!(S.inlay.cur&&S.inlay.cur.level===L&&S.inlay.cur.sz==='s');d=inlayDiff(picture(L,sm),iMake(L,sm))}else d=perchDiff(perchSize(L));
  S.diffs[k]=d;const ks=Object.keys(S.diffs);if(ks.length>60)delete S.diffs[ks[0]];return d}
-const VERSION='2026.12.30-d';
+const VERSION='2026.12.30-g';
 const GAMES=[{id:'pour',name:'Pour',go:'goPour',key:'p'},{id:'inlay',name:'Inlay',go:'goInlay',key:'i'},{id:'perch',name:'Perch',go:'goPerch',key:'r'}];
 let hubRose=false;
 // draw the home screen for the space there is; difficulties not worked out yet are filled in afterwards
@@ -1771,18 +1777,18 @@ const iTapAt=(x,y)=>{const h=IV.pick(x,y);
  if(!h)return;if(h.cell!=null)iTap(h.cell);else iSlot(h.slot)};
 iCanvas.addEventListener('pointerdown',e=>{if(!IV||!I.built||I.won)return;e.preventDefault();try{iCanvas.setPointerCapture(e.pointerId)}catch(_){}
  const p=iLocal(e);iPts.set(e.pointerId,p);
- if(iPts.size===1){iG={x:p[0],y:p[1],last:p,moved:false,pinch:false,board:IV.inBoard&&IV.inBoard(p[0],p[1])}}
- else if(iPts.size===2&&iG){iG.pinch=true;IV.gesture&&IV.gesture(true);const[a,b]=[...iPts.values()];iG.d=Math.hypot(a[0]-b[0],a[1]-b[1]);iG.mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]}});
+ if(iPts.size===1)iG={x:p[0],y:p[1],last:p,moved:false,pinch:false,board:IV.inBoard&&IV.inBoard(p[0],p[1])};
+ else if(iG&&!iG.two&&IV.pinchStart){// two fingers down: everything is worked out from this moment, so the same finger spread always gives the same view
+  const id=[...iPts.keys()].find(k=>k!==e.pointerId),q=iPts.get(id);iG.pinch=true;iG.two=[id,e.pointerId];iG.d=Math.max(20,Math.hypot(q[0]-p[0],q[1]-p[1]));IV.gesture(true);IV.pinchStart((q[0]+p[0])/2,(q[1]+p[1])/2)}});
 iCanvas.addEventListener('pointermove',e=>{if(!iG||!iPts.has(e.pointerId))return;const p=iLocal(e);iPts.set(e.pointerId,p);
- if(iPts.size>=2&&IV.zoomAt){const[a,b]=[...iPts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-  if(iG.d)IV.zoomAt(d/iG.d,mid[0],mid[1]);if(iG.mid)IV.panBy(mid[0]-iG.mid[0],mid[1]-iG.mid[1]);iG.d=d;iG.mid=mid;return}
+ if(iG.pinch){// a finger left over after a pinch, or a third one, does nothing
+  if(iG.two&&iG.two.includes(e.pointerId)&&!I.won){const[a,b]=iG.two.map(k=>iPts.get(k));IV.pinch(Math.hypot(a[0]-b[0],a[1]-b[1])/iG.d,(a[0]+b[0])/2,(a[1]+b[1])/2)}return}
  if(Math.hypot(p[0]-iG.x,p[1]-iG.y)>(IV.zoomed&&IV.zoomed()?9:14))iG.moved=true;
  if(iG.moved&&iG.board&&IV.zoomed&&IV.zoomed()){if(!iG.drag){iG.drag=true;IV.gesture&&IV.gesture(true)}IV.panBy(p[0]-iG.last[0],p[1]-iG.last[1])}iG.last=p});
-const iUp=e=>{if(!iPts.has(e.pointerId))return;iPts.delete(e.pointerId);if(iPts.size>0||!iG)return;const g=iG;iG=null;if(g.pinch||g.drag)IV.gesture&&IV.gesture(false);
- // a pinch that ends close to full view settles back to the whole picture
- if(g.pinch&&IV.zoomLevel&&IV.zoomLevel()<1.25&&IV.zoomLevel()>1)IV.unzoom(200);
+// the board stays exactly where the fingers left it: the first finger to lift ends the pinch, and nothing eases or settles afterwards
+const iUp=e=>{if(!iPts.has(e.pointerId))return;iPts.delete(e.pointerId);if(!iG)return;if(iG.two&&iG.two.includes(e.pointerId))iG.two=null;if(iPts.size>0)return;const g=iG;iG=null;if(g.pinch||g.drag)IV.gesture&&IV.gesture(false);
  if(e.type==='pointerup'&&!g.pinch&&!g.moved&&I.built)iTapAt(g.x,g.y)};
-iCanvas.addEventListener('pointerup',iUp);iCanvas.addEventListener('pointercancel',iUp);
+iCanvas.addEventListener('pointerup',iUp);iCanvas.addEventListener('pointercancel',iUp);iCanvas.addEventListener('lostpointercapture',iUp);
 /* ---------- Perch ---------- */
 const PR={level:0,lv:null,marks:[],hist:[],won:false,miss:0,busy:false,lastTap:null};let PRV=null;const prCache={};
 const prLevel=L=>prCache[L]||(prCache[L]=perchLevel(L));
